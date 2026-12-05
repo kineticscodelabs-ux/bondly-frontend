@@ -1,22 +1,74 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api';
-import { Video, MessageCircle, ShieldCheck, KeyRound, Send } from 'lucide-react';
+import {
+  Video,
+  MessageCircle,
+  ShieldCheck,
+  KeyRound,
+  Send,
+  Eye,
+  EyeOff,
+  Lock,
+  HelpCircle,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  CheckCircle2,
+  X
+} from 'lucide-react';
+
+const FAQS = [
+  {
+    q: 'How do WhatsApp & Telegram OTP login/signup work?',
+    a: 'Enter your WhatsApp phone number (with country code, e.g. +91...) or Telegram Chat ID, request a 6-digit one-time code, and verify instantly. No email required.'
+  },
+  {
+    q: 'Are my voice & video calls private?',
+    a: 'Yes. Calls on Bondly use peer-to-peer WebRTC encryption directly between participants, with Socket.IO used only for signaling.'
+  },
+  {
+    q: 'How can I enable Two-Factor Authentication (2FA)?',
+    a: 'After signing in, open the Hamburger Menu (≡) → Account & 2FA Security to link WhatsApp or Telegram and require OTP verification on every password login.'
+  },
+  {
+    q: 'What is the difference between Posts, Fragments, and Vibes?',
+    a: 'Posts are photos and shared updates, Fragments are quick text thoughts, and Vibes are short-form videos — each automatically sorted into its own feed.'
+  },
+  {
+    q: 'How do I recover my account if I forget my password?',
+    a: 'Click "Forgot password?" on the Sign In card, choose WhatsApp or Telegram, verify your 6-digit recovery OTP, and set a new password.'
+  }
+];
+
+function getPasswordStrength(pw) {
+  if (!pw) return { score: 0, label: '', color: '' };
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[A-Z]/.test(pw) && /[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (score <= 1) return { score: 1, label: 'Weak', color: '#ef4444' };
+  if (score <= 2) return { score: 2, label: 'Fair', color: '#f59e0b' };
+  if (score === 3) return { score: 3, label: 'Good', color: '#3b82f6' };
+  return { score: 4, label: 'Strong', color: '#22c55e' };
+}
 
 export default function AuthPage() {
   const { login, signup, completeSession } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'signup' | 'recovery' | '2fa'
   const [authMethod, setAuthMethod] = useState('password'); // 'password' | 'whatsapp' | 'telegram'
 
-  // Standard fields
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPass, setShowPass] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
 
-  // Messaging OTP / Recovery / 2FA fields
-  const [channel, setChannel] = useState('whatsapp'); // 'whatsapp' | 'telegram'
+  const [channel, setChannel] = useState('whatsapp');
   const [target, setTarget] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
@@ -26,6 +78,10 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // Enterprise Help / Legal / FAQ modal
+  const [infoModal, setInfoModal] = useState(null); // 'terms' | 'privacy' | 'help' | 'faq' | null
+  const [openFaqIdx, setOpenFaqIdx] = useState(0);
 
   const resetMessages = () => {
     setError('');
@@ -61,6 +117,12 @@ export default function AuthPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     resetMessages();
+
+    if (mode === 'signup' && !acceptedTerms) {
+      setError('Please accept the Terms & Conditions and Privacy Policy to continue.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (mode === '2fa') {
@@ -82,7 +144,7 @@ export default function AuthPage() {
         setOtpSent(false);
         setOtpCode('');
         setNewPassword('');
-        setInfo(data.message || 'Password reset! Please log in.');
+        setInfo(data.message || 'Password reset successful! Please sign in.');
         return;
       }
 
@@ -130,346 +192,558 @@ export default function AuthPage() {
     }
   };
 
-  const fillDemo = (demoUser) => {
-    setMode('login');
-    setAuthMethod('password');
-    setIdentifier(demoUser);
-    setPassword('password123');
-    resetMessages();
-  };
+  const pwStrength = getPasswordStrength(password);
 
   return (
-    <div className="auth-page">
-      <div className="auth-container">
-        <div className="auth-hero">
-          <img
-            src="/logo.png"
-            alt="Bondly — Real People, Real Connections."
-            className="auth-full-logo"
-          />
-          <h1>Connect, share, and talk in real time.</h1>
-          <p className="auth-subtitle">
-            Your complete social space — share posts, fragments &amp; vibes, react &amp; reply, explore trending creators, chat live, and jump into HD voice or video calls.
-          </p>
-          <div className="auth-features">
-            <div className="auth-feature-item">
-              <MessageCircle size={20} />
-              <span>Real-time Chat, Reactions &amp; Replies</span>
+    <div className="enterprise-auth-shell">
+      {/* Enterprise Topbar */}
+      <header className="ent-topbar">
+        <div className="ent-topbar-inner">
+          <div className="ent-brand-group">
+            <img src="/logo.png" alt="Bondly" className="ent-top-logo" />
+            <a
+              href="https://www.kineticcodelabs.in"
+              target="_blank"
+              rel="noreferrer"
+              className="ent-kcl-badge"
+            >
+              by Kinetic Code Labs <ExternalLink size={12} />
+            </a>
+          </div>
+
+          <nav className="ent-nav-links">
+            <button type="button" onClick={() => setInfoModal('help')}>
+              <HelpCircle size={15} /> Help
+            </button>
+            <button type="button" onClick={() => setInfoModal('faq')}>
+              FAQs
+            </button>
+            <button type="button" onClick={() => setInfoModal('terms')}>
+              Terms
+            </button>
+            <button type="button" onClick={() => setInfoModal('privacy')}>
+              Privacy
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      {/* Main Two-Column Auth Area */}
+      <main className="ent-auth-main">
+        <div className="auth-container">
+          <div className="auth-hero">
+            <div className="ent-eyebrow">
+              <ShieldCheck size={15} />
+              <span>Kinetic Code Labs · Social Infrastructure</span>
             </div>
-            <div className="auth-feature-item">
-              <Video size={20} />
-              <span>Instant Voice &amp; Video Calls + Vibes</span>
+            <h1>Connect, share, and talk in real time.</h1>
+            <p className="auth-subtitle">
+              Enterprise-grade social networking engineered by{' '}
+              <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer" className="ent-inline-link">
+                Kinetic Code Labs
+              </a>
+              . Share Posts, Fragments &amp; Vibes, chat live, and jump into encrypted HD voice or video calls.
+            </p>
+
+            <div className="auth-features">
+              <div className="auth-feature-item">
+                <MessageCircle size={20} />
+                <span>Real-time Chat, Reactions, Stories &amp; Replies</span>
+              </div>
+              <div className="auth-feature-item">
+                <Video size={20} />
+                <span>Peer-to-Peer WebRTC Voice &amp; Video Calls</span>
+              </div>
+              <div className="auth-feature-item">
+                <ShieldCheck size={20} />
+                <span>WhatsApp &amp; Telegram OTP, 2FA &amp; Account Recovery</span>
+              </div>
             </div>
-            <div className="auth-feature-item">
-              <ShieldCheck size={20} />
-              <span>WhatsApp &amp; Telegram OTP, 2FA &amp; Recovery</span>
+
+            <div className="ent-trust-strip">
+              <div>
+                <strong>TLS + 2FA</strong>
+                <span>Protected Auth</span>
+              </div>
+              <div>
+                <strong>WebRTC</strong>
+                <span>Encrypted Calls</span>
+              </div>
+              <div>
+                <strong>99.9%</strong>
+                <span>Cloud Synced</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="auth-card">
-          {mode !== '2fa' && mode !== 'recovery' && (
-            <div className="auth-tabs">
-              <button
-                type="button"
-                className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
-                onClick={() => { setMode('login'); setOtpSent(false); resetMessages(); }}
-              >
-                Log In
-              </button>
-              <button
-                type="button"
-                className={`auth-tab ${mode === 'signup' ? 'active' : ''}`}
-                onClick={() => {
-                  setMode('signup');
-                  if (authMethod === 'password') setAuthMethod('whatsapp');
-                  setOtpSent(false);
-                  resetMessages();
-                }}
-              >
-                Create Account
-              </button>
-            </div>
-          )}
-
-          {(mode === 'login' || mode === 'signup') && (
-            <div className="channel-pills">
-              {mode === 'login' && (
+          <div className="auth-card ent-auth-card">
+            {mode !== '2fa' && mode !== 'recovery' && (
+              <div className="auth-tabs">
                 <button
                   type="button"
-                  className={authMethod === 'password' ? 'active' : ''}
-                  onClick={() => { setAuthMethod('password'); setOtpSent(false); resetMessages(); }}
+                  className={`auth-tab ${mode === 'login' ? 'active' : ''}`}
+                  onClick={() => { setMode('login'); setOtpSent(false); resetMessages(); }}
                 >
-                  Username / Pass
+                  Sign In
                 </button>
-              )}
-              <button
-                type="button"
-                className={authMethod === 'whatsapp' ? 'active' : ''}
-                onClick={() => { setAuthMethod('whatsapp'); setOtpSent(false); resetMessages(); }}
-              >
-                WhatsApp OTP
-              </button>
-              <button
-                type="button"
-                className={authMethod === 'telegram' ? 'active' : ''}
-                onClick={() => { setAuthMethod('telegram'); setOtpSent(false); resetMessages(); }}
-              >
-                Telegram OTP
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  className={`auth-tab ${mode === 'signup' ? 'active' : ''}`}
+                  onClick={() => {
+                    setMode('signup');
+                    if (authMethod === 'password') setAuthMethod('whatsapp');
+                    setOtpSent(false);
+                    resetMessages();
+                  }}
+                >
+                  Create Account
+                </button>
+              </div>
+            )}
 
-          {mode === '2fa' && (
-            <div className="auth-subhead">
-              <ShieldCheck size={20} />
-              <h3>Two-Factor Verification</h3>
-            </div>
-          )}
+            {(mode === 'login' || mode === 'signup') && (
+              <div className="channel-pills">
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    className={authMethod === 'password' ? 'active' : ''}
+                    onClick={() => { setAuthMethod('password'); setOtpSent(false); resetMessages(); }}
+                  >
+                    Username / Pass
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={authMethod === 'whatsapp' ? 'active' : ''}
+                  onClick={() => { setAuthMethod('whatsapp'); setOtpSent(false); resetMessages(); }}
+                >
+                  WhatsApp OTP
+                </button>
+                <button
+                  type="button"
+                  className={authMethod === 'telegram' ? 'active' : ''}
+                  onClick={() => { setAuthMethod('telegram'); setOtpSent(false); resetMessages(); }}
+                >
+                  Telegram OTP
+                </button>
+              </div>
+            )}
 
-          {mode === 'recovery' && (
-            <div className="auth-subhead">
-              <KeyRound size={20} />
-              <h3>Account Recovery</h3>
-            </div>
-          )}
-
-          {error && <div className="alert-error">{error}</div>}
-          {info && <div className="alert-info">{info}</div>}
-
-          <form onSubmit={handleSubmit} className="auth-form">
             {mode === '2fa' && (
-              <>
-                <div className="form-group">
-                  <label>6-Digit 2FA Code</label>
-                  <input
-                    type="text"
-                    placeholder="Enter 6-digit OTP"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    required
-                  />
-                </div>
-                <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-                  {submitting ? 'Verifying...' : 'Verify & Log In'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => { setMode('login'); resetMessages(); }}
-                >
-                  Back to Login
-                </button>
-              </>
+              <div className="auth-subhead">
+                <ShieldCheck size={20} />
+                <h3>Two-Factor Verification</h3>
+              </div>
             )}
 
             {mode === 'recovery' && (
-              <>
-                <div className="channel-pills">
-                  <button
-                    type="button"
-                    className={channel === 'whatsapp' ? 'active' : ''}
-                    onClick={() => { setChannel('whatsapp'); setOtpSent(false); }}
-                  >
-                    WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    className={channel === 'telegram' ? 'active' : ''}
-                    onClick={() => { setChannel('telegram'); setOtpSent(false); }}
-                  >
-                    Telegram
-                  </button>
-                </div>
+              <div className="auth-subhead">
+                <KeyRound size={20} />
+                <h3>Account Recovery</h3>
+              </div>
+            )}
 
-                <div className="form-group">
-                  <label>{channel === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
-                  <div className="otp-input-row">
+            {error && <div className="alert-error">{error}</div>}
+            {info && <div className="alert-info">{info}</div>}
+
+            <form onSubmit={handleSubmit} className="auth-form">
+              {mode === '2fa' && (
+                <>
+                  <div className="form-group">
+                    <label>6-Digit 2FA Code</label>
                     <input
                       type="text"
-                      placeholder={channel === 'whatsapp' ? '+919876543210' : '123456789'}
-                      value={target}
-                      onChange={(e) => setTarget(e.target.value)}
+                      placeholder="Enter 6-digit OTP"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
                       required
                     />
+                  </div>
+                  <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+                    {submitting ? 'Verifying...' : 'Verify & Sign In'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => { setMode('login'); resetMessages(); }}
+                  >
+                    Back to Sign In
+                  </button>
+                </>
+              )}
+
+              {mode === 'recovery' && (
+                <>
+                  <div className="channel-pills">
                     <button
                       type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={() => handleSendOtp('recovery')}
-                      disabled={submitting}
+                      className={channel === 'whatsapp' ? 'active' : ''}
+                      onClick={() => { setChannel('whatsapp'); setOtpSent(false); }}
                     >
-                      <Send size={14} /> Send OTP
+                      WhatsApp
+                    </button>
+                    <button
+                      type="button"
+                      className={channel === 'telegram' ? 'active' : ''}
+                      onClick={() => { setChannel('telegram'); setOtpSent(false); }}
+                    >
+                      Telegram
                     </button>
                   </div>
-                </div>
 
-                {otpSent && (
-                  <>
-                    <div className="form-group">
-                      <label>Recovery OTP</label>
+                  <div className="form-group">
+                    <label>{channel === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
+                    <div className="otp-input-row">
                       <input
                         type="text"
-                        placeholder="6-digit code"
-                        value={otpCode}
-                        onChange={(e) => setOtpCode(e.target.value)}
+                        placeholder={channel === 'whatsapp' ? '+919876543210' : '123456789'}
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
                         required
                       />
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => handleSendOtp('recovery')}
+                        disabled={submitting}
+                      >
+                        <Send size={14} /> Send OTP
+                      </button>
                     </div>
-                    <div className="form-group">
-                      <label>New Password</label>
+                  </div>
+
+                  {otpSent && (
+                    <>
+                      <div className="form-group">
+                        <label>Recovery OTP</label>
+                        <input
+                          type="text"
+                          placeholder="6-digit code"
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>New Password</label>
+                        <input
+                          type="password"
+                          placeholder="Minimum 6 characters"
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+                        {submitting ? 'Resetting...' : 'Reset Password'}
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    className="btn-ghost btn-sm"
+                    onClick={() => { setMode('login'); setOtpSent(false); resetMessages(); }}
+                  >
+                    Back to Sign In
+                  </button>
+                </>
+              )}
+
+              {(mode === 'login' || mode === 'signup') && authMethod !== 'password' && (
+                <>
+                  <div className="form-group">
+                    <label>{authMethod === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
+                    <div className="otp-input-row">
                       <input
-                        type="password"
-                        placeholder="Minimum 6 characters"
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
+                        type="text"
+                        placeholder={authMethod === 'whatsapp' ? '+919876543210' : '123456789'}
+                        value={target}
+                        onChange={(e) => setTarget(e.target.value)}
                         required
                       />
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={() => handleSendOtp(mode)}
+                        disabled={submitting}
+                      >
+                        <Send size={14} /> Send OTP
+                      </button>
                     </div>
-                    <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-                      {submitting ? 'Resetting...' : 'Reset Password'}
-                    </button>
-                  </>
-                )}
+                  </div>
 
-                <button
-                  type="button"
-                  className="btn-ghost btn-sm"
-                  onClick={() => { setMode('login'); setOtpSent(false); resetMessages(); }}
-                >
-                  Back to Login
-                </button>
-              </>
-            )}
-
-            {(mode === 'login' || mode === 'signup') && authMethod !== 'password' && (
-              <>
-                <div className="form-group">
-                  <label>{authMethod === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
-                  <div className="otp-input-row">
+                  <div className="form-group">
+                    <label>OTP Code</label>
                     <input
                       type="text"
-                      placeholder={authMethod === 'whatsapp' ? '+919876543210' : '123456789'}
-                      value={target}
-                      onChange={(e) => setTarget(e.target.value)}
+                      placeholder="Enter 6-digit OTP"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
                       required
                     />
-                    <button
-                      type="button"
-                      className="btn-secondary btn-sm"
-                      onClick={() => handleSendOtp(mode)}
-                      disabled={submitting}
-                    >
-                      <Send size={14} /> Send OTP
-                    </button>
                   </div>
-                </div>
+                </>
+              )}
 
-                <div className="form-group">
-                  <label>OTP Code</label>
-                  <input
-                    type="text"
-                    placeholder="Enter 6-digit OTP"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    required
-                  />
-                </div>
-              </>
-            )}
-
-            {mode === 'signup' && (
-              <>
-                <div className="form-group">
-                  <label>Full Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Aarav Sharma"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Username</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. aarav_dev"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    required
-                  />
-                </div>
-                {authMethod === 'password' && (
+              {mode === 'signup' && (
+                <>
                   <div className="form-group">
-                    <label>Email</label>
+                    <label>Full Name</label>
                     <input
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      type="text"
+                      placeholder="e.g. Aarav Sharma"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
                       required
                     />
                   </div>
-                )}
-                <div className="form-group">
-                  <label>Password</label>
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-                  {submitting ? 'Creating Account...' : 'Sign Up'}
-                </button>
-              </>
-            )}
+                  <div className="form-group">
+                    <label>Username</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. aarav_dev"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Password</label>
+                    <div className="password-input-wrap">
+                      <input
+                        type={showPass ? 'text' : 'password'}
+                        placeholder="Create a strong password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="pw-eye-btn"
+                        onClick={() => setShowPass(!showPass)}
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                    {password && (
+                      <div className="pw-strength-bar">
+                        <div className="pw-strength-track">
+                          <div
+                            className="pw-strength-fill"
+                            style={{
+                              width: `${(pwStrength.score / 4) * 100}%`,
+                              background: pwStrength.color
+                            }}
+                          />
+                        </div>
+                        <span style={{ color: pwStrength.color }}>{pwStrength.label}</span>
+                      </div>
+                    )}
+                  </div>
 
-            {mode === 'login' && authMethod === 'password' && (
-              <>
-                <div className="form-group">
-                  <label>Email or Username</label>
-                  <input
-                    type="text"
-                    placeholder="aarav or aarav@socialsphere.app"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Password</label>
-                  <input
-                    type="password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                  />
-                </div>
-                <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-                  {submitting ? 'Please wait...' : 'Log In'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-link-muted"
-                  onClick={() => { setMode('recovery'); setOtpSent(false); resetMessages(); }}
-                >
-                  Forgot password? Recover via WhatsApp / Telegram
-                </button>
-              </>
-            )}
+                  <label className="ent-terms-check">
+                    <input
+                      type="checkbox"
+                      checked={acceptedTerms}
+                      onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    />
+                    <span>
+                      I agree to Bondly&apos;s{' '}
+                      <button type="button" onClick={() => setInfoModal('terms')}>
+                        Terms &amp; Conditions
+                      </button>{' '}
+                      and{' '}
+                      <button type="button" onClick={() => setInfoModal('privacy')}>
+                        Privacy Policy
+                      </button>
+                      .
+                    </span>
+                  </label>
 
-            {mode === 'login' && authMethod !== 'password' && (
-              <button type="submit" className="btn-primary btn-full" disabled={submitting}>
-                {submitting ? 'Verifying...' : `Log In with ${authMethod === 'whatsapp' ? 'WhatsApp' : 'Telegram'}`}
-              </button>
-            )}
-          </form>
+                  <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+                    {submitting ? 'Creating Account...' : 'Create Bondly Account'}
+                  </button>
+                </>
+              )}
+
+              {mode === 'login' && authMethod === 'password' && (
+                <>
+                  <div className="form-group">
+                    <label>Username or Email</label>
+                    <input
+                      type="text"
+                      placeholder="Enter your username"
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Password</label>
+                    <div className="password-input-wrap">
+                      <input
+                        type={showPass ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                      />
+                      <button
+                        type="button"
+                        className="pw-eye-btn"
+                        onClick={() => setShowPass(!showPass)}
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+                    {submitting ? 'Signing In...' : 'Sign In'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-link-muted"
+                    onClick={() => { setMode('recovery'); setOtpSent(false); resetMessages(); }}
+                  >
+                    Forgot password? Recover via WhatsApp / Telegram
+                  </button>
+                </>
+              )}
+
+              {mode === 'login' && authMethod !== 'password' && (
+                <button type="submit" className="btn-primary btn-full" disabled={submitting}>
+                  {submitting ? 'Verifying...' : `Sign In with ${authMethod === 'whatsapp' ? 'WhatsApp' : 'Telegram'}`}
+                </button>
+              )}
+            </form>
+
+            <div className="ent-card-security-foot">
+              <Lock size={13} />
+              <span>Secured by Kinetic Code Labs · Rate-Limited &amp; 2FA Ready</span>
+            </div>
+          </div>
         </div>
-      </div>
+      </main>
+
+      {/* Enterprise Footer */}
+      <footer className="ent-footer">
+        <div className="ent-footer-inner">
+          <span>
+            © {new Date().getFullYear()} <strong>Bondly</strong> — A Product of{' '}
+            <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer">
+              Kinetic Code Labs
+            </a>{' '}
+            (www.kineticcodelabs.in)
+          </span>
+          <div className="ent-footer-links">
+            <button type="button" onClick={() => setInfoModal('terms')}>Terms &amp; Conditions</button>
+            <button type="button" onClick={() => setInfoModal('privacy')}>Privacy Policy</button>
+            <button type="button" onClick={() => setInfoModal('help')}>Help Center</button>
+            <button type="button" onClick={() => setInfoModal('faq')}>FAQs</button>
+            <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer">
+              kineticcodelabs.in ↗
+            </a>
+          </div>
+        </div>
+      </footer>
+
+      {/* Legal / Help / FAQs Modal */}
+      {infoModal && (
+        <div className="modal-overlay" onClick={() => setInfoModal(null)}>
+          <div className="modal-card ent-legal-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>
+                {infoModal === 'terms' && 'Terms & Conditions'}
+                {infoModal === 'privacy' && 'Privacy Policy'}
+                {infoModal === 'help' && 'Help Center & Support'}
+                {infoModal === 'faq' && 'Frequently Asked Questions'}
+              </h3>
+              <button className="icon-btn" onClick={() => setInfoModal(null)}>
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body ent-legal-body">
+              {infoModal === 'terms' && (
+                <div className="legal-sections">
+                  <p className="muted">Effective: December 2026 · Operated by Kinetic Code Labs (www.kineticcodelabs.in)</p>
+                  <h4>1. Acceptance of Terms</h4>
+                  <p>By creating an account or accessing Bondly, you agree to these Terms &amp; Conditions and all applicable laws.</p>
+                  <h4>2. Account &amp; Security</h4>
+                  <p>You are responsible for safeguarding your password, WhatsApp/Telegram OTPs, and 2FA credentials. Never share verification codes.</p>
+                  <h4>3. Acceptable Use &amp; Content</h4>
+                  <p>Do not post spam, harassment, hate speech, or unlawful media. You retain ownership of your Posts, Fragments, Vibes, and Stories.</p>
+                  <h4>4. Moderation &amp; Termination</h4>
+                  <p>Kinetic Code Labs reserves the right to suspend accounts that violate community safety or attempt unauthorized access.</p>
+                  <h4>5. Contact</h4>
+                  <p>For legal or enterprise inquiries, visit <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer">www.kineticcodelabs.in</a>.</p>
+                </div>
+              )}
+
+              {infoModal === 'privacy' && (
+                <div className="legal-sections">
+                  <p className="muted">Effective: December 2026 · Kinetic Code Labs Privacy Commitment</p>
+                  <h4>1. Information We Collect</h4>
+                  <p>Account profile details (name, username, bio, optional website/gender), WhatsApp/Telegram contact for OTP/2FA, and content you share.</p>
+                  <h4>2. How We Use &amp; Store Data</h4>
+                  <p>Authentication uses hashed passwords (`bcrypt`) and signed JWTs. Media uploads are stored securely via Cloudinary, and relational data is synced to PostgreSQL.</p>
+                  <h4>3. Real-Time Calls &amp; Messages</h4>
+                  <p>Voice and video calls use peer-to-peer WebRTC media streams. You control your privacy via Account Privacy, Blocked/Restricted lists, and Hidden Words.</p>
+                  <h4>4. Your Rights</h4>
+                  <p>You can edit your profile, delete posts/stories anytime, disable activity status, or manage 2FA from Settings.</p>
+                </div>
+              )}
+
+              {infoModal === 'help' && (
+                <div className="legal-sections">
+                  <div className="help-step-card">
+                    <CheckCircle2 size={18} />
+                    <div>
+                      <strong>Signing Up with WhatsApp or Telegram</strong>
+                      <p>Select Create Account → choose WhatsApp OTP or Telegram OTP → enter your number/Chat ID → click Send OTP → enter the 6-digit code.</p>
+                    </div>
+                  </div>
+                  <div className="help-step-card">
+                    <CheckCircle2 size={18} />
+                    <div>
+                      <strong>Account Recovery</strong>
+                      <p>Click &quot;Forgot password?&quot; on Sign In, verify your WhatsApp or Telegram OTP, and set a new password immediately.</p>
+                    </div>
+                  </div>
+                  <div className="help-step-card">
+                    <FileText size={18} />
+                    <div>
+                      <strong>Official Support</strong>
+                      <p>Need technical or business support? Reach Kinetic Code Labs at <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer">www.kineticcodelabs.in</a>.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {infoModal === 'faq' && (
+                <div className="faq-list">
+                  {FAQS.map((item, idx) => (
+                    <div key={item.q} className="faq-item">
+                      <button
+                        type="button"
+                        className="faq-q"
+                        onClick={() => setOpenFaqIdx(openFaqIdx === idx ? -1 : idx)}
+                      >
+                        <span>{item.q}</span>
+                        {openFaqIdx === idx ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      </button>
+                      {openFaqIdx === idx && <p className="faq-a">{item.a}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
