@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api';
 import {
@@ -14,10 +14,39 @@ import {
   FileText,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
   CheckCircle2,
   X
 } from 'lucide-react';
+
+const HERO_SLIDES = [
+  {
+    image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&q=80',
+    badge: 'Community & Feed',
+    title: 'Share Posts, Fragments & Stories',
+    desc: 'Express every moment with photos, quick thoughts, reactions, and nested replies.'
+  },
+  {
+    image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=900&q=80',
+    badge: 'Live Communication',
+    title: 'Real-Time Chat & HD Calls',
+    desc: 'Instant messaging with typing indicators, reactions, and encrypted WebRTC voice & video calls.'
+  },
+  {
+    image: 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=900&q=80',
+    badge: 'Vibes & Explore',
+    title: 'Discover Creators & Vibes',
+    desc: 'Watch and upload short-form Vibes and explore trending communities worldwide.'
+  },
+  {
+    image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=900&q=80',
+    badge: 'Kinetic Code Labs Security',
+    title: 'WhatsApp & Telegram 2FA',
+    desc: 'Enterprise-grade account protection with instant OTP verification and recovery.'
+  }
+];
 
 const FAQS = [
   {
@@ -79,9 +108,19 @@ export default function AuthPage() {
   const [info, setInfo] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Enterprise Help / Legal / FAQ modal
+  // Enterprise Help / Legal / FAQ modal & Carousel
   const [infoModal, setInfoModal] = useState(null); // 'terms' | 'privacy' | 'help' | 'faq' | null
   const [openFaqIdx, setOpenFaqIdx] = useState(0);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [pauseCarousel, setPauseCarousel] = useState(false);
+
+  useEffect(() => {
+    if (pauseCarousel) return;
+    const timer = setInterval(() => {
+      setSlideIdx((i) => (i + 1) % HERO_SLIDES.length);
+    }, 4200);
+    return () => clearInterval(timer);
+  }, [pauseCarousel]);
 
   const resetMessages = () => {
     setError('');
@@ -245,18 +284,55 @@ export default function AuthPage() {
               . Share Posts, Fragments &amp; Vibes, chat live, and jump into encrypted HD voice or video calls.
             </p>
 
-            <div className="auth-features">
-              <div className="auth-feature-item">
-                <MessageCircle size={20} />
-                <span>Real-time Chat, Reactions, Stories &amp; Replies</span>
+            {/* Interactive Showcase Carousel */}
+            <div
+              className="hero-carousel"
+              onMouseEnter={() => setPauseCarousel(true)}
+              onMouseLeave={() => setPauseCarousel(false)}
+            >
+              <div
+                className="hero-carousel-track"
+                style={{ transform: `translateX(-${slideIdx * 100}%)` }}
+              >
+                {HERO_SLIDES.map((s) => (
+                  <div key={s.title} className="hero-slide">
+                    <img src={s.image} alt={s.title} className="hero-slide-img" />
+                    <div className="hero-slide-overlay">
+                      <span className="hero-slide-badge">{s.badge}</span>
+                      <h3>{s.title}</h3>
+                      <p>{s.desc}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="auth-feature-item">
-                <Video size={20} />
-                <span>Peer-to-Peer WebRTC Voice &amp; Video Calls</span>
-              </div>
-              <div className="auth-feature-item">
-                <ShieldCheck size={20} />
-                <span>WhatsApp &amp; Telegram OTP, 2FA &amp; Account Recovery</span>
+
+              <button
+                type="button"
+                className="carousel-arrow left"
+                onClick={() => setSlideIdx((slideIdx - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
+                aria-label="Previous slide"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                className="carousel-arrow right"
+                onClick={() => setSlideIdx((slideIdx + 1) % HERO_SLIDES.length)}
+                aria-label="Next slide"
+              >
+                <ChevronRight size={18} />
+              </button>
+
+              <div className="carousel-dots">
+                {HERO_SLIDES.map((s, idx) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    className={`carousel-dot ${slideIdx === idx ? 'active' : ''}`}
+                    onClick={() => setSlideIdx(idx)}
+                    aria-label={`Go to slide ${idx + 1}`}
+                  />
+                ))}
               </div>
             </div>
 
