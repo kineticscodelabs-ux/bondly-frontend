@@ -1193,6 +1193,70 @@ input:focus, textarea:focus {
   box-shadow: var(--shadow-lg);
   margin-top: 4px;
 }
+
+.msg-forwarded-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  opacity: 0.78;
+  font-style: italic;
+  margin-bottom: 3px;
+}
+.msg-edited-tag {
+  font-size: 0.7rem;
+  opacity: 0.75;
+}
+.deleted-bubble {
+  background: var(--surface-alt) !important;
+  color: var(--text-muted) !important;
+  border: 1px dashed var(--border);
+}
+.deleted-text {
+  font-style: italic;
+  font-size: 0.85rem;
+}
+.msg-edit-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 190px;
+}
+.msg-edit-inline input {
+  padding: 6px 8px;
+  font-size: 0.86rem;
+}
+.msg-edit-btns {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.msg-context-menu {
+  margin-top: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  min-width: 160px;
+  overflow: hidden;
+  z-index: 25;
+}
+.msg-context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text);
+}
+.msg-context-menu button:hover { background: var(--bg); }
+.msg-context-menu button.danger { color: var(--danger); }
 .typing-indicator { font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
 
 .chat-reply-banner {

@@ -1,7 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Phone, Video, Send, Image, Reply, Smile, X, ArrowLeft } from 'lucide-react';
+import {
+  Phone,
+  Video,
+  Send,
+  Image,
+  Reply,
+  Smile,
+  X,
+  ArrowLeft,
+  Forward,
+  MoreVertical,
+  Edit3,
+  Trash2,
+  RotateCcw
+} from 'lucide-react';
 
 const MSG_EMOJIS = ['❤️', '👍', '😂', '😮', '🔥'];
 
@@ -13,7 +27,12 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [mediaFile, setMediaFile] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
   const [reactPickerId, setReactPickerId] = useState(null);
+  const [menuMsgId, setMenuMsgId] = useState(null);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editText, setEditText] = useState('');
+  const [forwardMsg, setForwardMsg] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
+
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
@@ -21,9 +40,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     try {
       const data = await apiRequest('/api/messages/conversations');
       setConversations(data.conversations || []);
-    } catch (err) {
-      console.error(err);
-    }
+    } catch {}
   };
 
   const loadMessages = async (peerId) => {
@@ -31,9 +48,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       const data = await apiRequest(`/api/messages/${peerId}`);
       setMessages(data.messages || []);
       loadConversations();
-    } catch (err) {
-      console.error(err);
-    }
+    } catch {}
   };
 
   useEffect(() => {
@@ -44,6 +59,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     if (activeChatUser?.id) {
       loadMessages(activeChatUser.id);
       setPeerTyping(false);
+      setMenuMsgId(null);
+      setEditingMsgId(null);
     }
   }, [activeChatUser?.id]);
 
@@ -65,10 +82,18 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       loadConversations();
     };
 
+    const onMessageUpdated = (updated) => {
+      setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)));
+      loadConversations();
+    };
+
+    const onMessageDeleted = ({ messageId }) => {
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      loadConversations();
+    };
+
     const onMessageReaction = ({ messageId, reaction }) => {
-      setMessages((prev) =>
-        prev.map((m) => (m.id === messageId ? { ...m, reaction } : m))
-      );
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, reaction } : m)));
     };
 
     const onTypingStart = ({ from }) => {
@@ -80,12 +105,16 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     };
 
     socket.on('message:new', onNewMessage);
+    socket.on('message:updated', onMessageUpdated);
+    socket.on('message:deleted', onMessageDeleted);
     socket.on('message:reaction', onMessageReaction);
     socket.on('typing:start', onTypingStart);
     socket.on('typing:stop', onTypingStop);
 
     return () => {
       socket.off('message:new', onNewMessage);
+      socket.off('message:updated', onMessageUpdated);
+      socket.off('message:deleted', onMessageDeleted);
       socket.off('message:reaction', onMessageReaction);
       socket.off('typing:start', onTypingStart);
       socket.off('typing:stop', onTypingStop);
@@ -133,8 +162,67 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
         method: 'POST',
         body: JSON.stringify({ reaction: emoji })
       });
+    } catch {}
+  };
+
+  const handleSaveEdit = async (messageId) => {
+    if (!editText.trim()) return;
+    try {
+      const data = await apiRequest(`/api/messages/${messageId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: editText })
+      });
+      setMessages((prev) => prev.map((m) => (m.id === messageId ? data.message : m)));
+      setEditingMsgId(null);
+      setEditText('');
     } catch (err) {
-      console.error(err);
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteMessage = async (messageId, mode) => {
+    setMenuMsgId(null);
+    try {
+      const data = await apiRequest(`/api/messages/${messageId}?mode=${mode}`, {
+        method: 'DELETE'
+      });
+      if (mode === 'me' || mode === 'unsend') {
+        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      } else if (mode === 'everyone' && data.message) {
+        setMessages((prev) => prev.map((m) => (m.id === messageId ? { ...m, ...data.message } : m)));
+      }
+      loadConversations();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleForwardTo = async (targetUser) => {
+    if (!forwardMsg) return;
+    try {
+      const data = await apiRequest(`/api/messages/${forwardMsg.id}/forward`, {
+        method: 'POST',
+        body: JSON.stringify({ targetUserId: targetUser.id })
+      });
+      if (activeChatUser?.id === targetUser.id && data.message) {
+        setMessages((prev) => [...prev, data.message]);
+      }
+      setForwardMsg(null);
+      loadConversations();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleClearChat = async () => {
+    if (!activeChatUser) return;
+    if (!window.confirm(`Clear all messages with ${activeChatUser.name} for yourself?`)) return;
+    try {
+      await apiRequest(`/api/messages/clear/${activeChatUser.id}`, { method: 'DELETE' });
+      setMessages([]);
+      loadConversations();
+    } catch (err) {
+      alert(err.message);
     }
   };
 
@@ -157,25 +245,23 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 onClick={() => setActiveChatUser(c.user)}
               >
                 <div className="avatar-status-wrap">
-                  <img src={c.user.avatar} alt={c.user.name} className="avatar-md" />
+                  <img src={mediaUrl(c.user.avatar)} alt={c.user.name} className="avatar-md" />
                   {online && <span className="online-dot" />}
                 </div>
                 <div className="conversation-meta">
                   <div className="conversation-top">
                     <strong>{c.user.name}</strong>
-                    {c.lastMessage && (
-                      <span>{formatTimeAgo(c.lastMessage.created_at)}</span>
-                    )}
+                    {c.lastMessage && <span>{formatTimeAgo(c.lastMessage.created_at)}</span>}
                   </div>
                   <div className="conversation-bottom">
                     <p>
                       {c.lastMessage
-                        ? c.lastMessage.content || 'Sent media'
+                        ? c.lastMessage.deleted_for_everyone
+                          ? 'Message deleted'
+                          : c.lastMessage.content || 'Sent media'
                         : 'Start a conversation'}
                     </p>
-                    {c.unreadCount > 0 && (
-                      <span className="badge-count">{c.unreadCount}</span>
-                    )}
+                    {c.unreadCount > 0 && <span className="badge-count">{c.unreadCount}</span>}
                   </div>
                 </div>
               </div>
@@ -193,17 +279,14 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           <>
             <div className="chat-header">
               <div className="chat-header-user">
-                <button
-                  className="icon-btn mobile-only"
-                  onClick={() => setActiveChatUser(null)}
-                >
+                <button className="icon-btn mobile-only" onClick={() => setActiveChatUser(null)}>
                   <ArrowLeft size={19} />
                 </button>
                 <div
                   className="avatar-status-wrap clickable"
                   onClick={() => onOpenProfile(activeChatUser.id)}
                 >
-                  <img src={activeChatUser.avatar} alt={activeChatUser.name} className="avatar-md" />
+                  <img src={mediaUrl(activeChatUser.avatar)} alt={activeChatUser.name} className="avatar-md" />
                   {isPeerOnline && <span className="online-dot" />}
                 </div>
                 <div className="clickable" onClick={() => onOpenProfile(activeChatUser.id)}>
@@ -229,43 +312,100 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 >
                   <Video size={18} />
                 </button>
+                <button
+                  className="icon-btn-circle danger-icon"
+                  title="Clear Chat"
+                  onClick={handleClearChat}
+                >
+                  <Trash2 size={17} />
+                </button>
               </div>
             </div>
 
             <div className="chat-messages">
               {messages.map((m) => {
                 const isMine = m.sender_id === user.id;
+                const isDeletedAll = !!m.deleted_for_everyone;
                 return (
                   <div key={m.id} className={`chat-msg-row ${isMine ? 'mine' : 'theirs'}`}>
                     <div className="chat-msg-wrap">
-                      {m.reply_content && (
+                      {m.reply_content && !isDeletedAll && (
                         <div className="msg-reply-preview">
-                          Replying to: "{m.reply_content.slice(0, 60)}"
+                          Replying to: &quot;{m.reply_content.slice(0, 60)}&quot;
                         </div>
                       )}
-                      <div className="chat-bubble">
-                        {m.media_url && m.media_type === 'image' && (
-                          <img src={mediaUrl(m.media_url)} alt="Chat media" className="chat-media" />
+
+                      <div className={`chat-bubble ${isDeletedAll ? 'deleted-bubble' : ''}`}>
+                        {!!m.is_forwarded && !isDeletedAll && (
+                          <span className="msg-forwarded-tag">
+                            <Forward size={11} /> Forwarded
+                          </span>
                         )}
-                        {m.media_url && m.media_type === 'video' && (
-                          <video src={mediaUrl(m.media_url)} controls className="chat-media" />
+
+                        {isDeletedAll ? (
+                          <p className="deleted-text">This message was deleted</p>
+                        ) : editingMsgId === m.id ? (
+                          <div className="msg-edit-inline">
+                            <input
+                              value={editText}
+                              onChange={(e) => setEditText(e.target.value)}
+                              autoFocus
+                            />
+                            <div className="msg-edit-btns">
+                              <button type="button" onClick={() => setEditingMsgId(null)}>
+                                Cancel
+                              </button>
+                              <button type="button" onClick={() => handleSaveEdit(m.id)}>
+                                Save
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            {m.media_url && m.media_type === 'image' && (
+                              <img src={mediaUrl(m.media_url)} alt="Chat media" className="chat-media" />
+                            )}
+                            {m.media_url && m.media_type === 'video' && (
+                              <video src={mediaUrl(m.media_url)} controls className="chat-media" />
+                            )}
+                            {m.content && (
+                              <p>
+                                {m.content}
+                                {m.edited_at && <span className="msg-edited-tag"> (edited)</span>}
+                              </p>
+                            )}
+                          </>
                         )}
-                        {m.content && <p>{m.content}</p>}
-                        {m.reaction && <span className="msg-reaction-pill">{m.reaction}</span>}
+                        {m.reaction && !isDeletedAll && (
+                          <span className="msg-reaction-pill">{m.reaction}</span>
+                        )}
                       </div>
+
                       <div className="msg-hover-actions">
-                        <button onClick={() => setReplyTo(m)} title="Reply">
-                          <Reply size={14} />
-                        </button>
+                        {!isDeletedAll && (
+                          <>
+                            <button onClick={() => setReplyTo(m)} title="Reply">
+                              <Reply size={14} />
+                            </button>
+                            <button
+                              onClick={() => setReactPickerId(reactPickerId === m.id ? null : m.id)}
+                              title="React"
+                            >
+                              <Smile size={14} />
+                            </button>
+                            <button onClick={() => setForwardMsg(m)} title="Forward">
+                              <Forward size={14} />
+                            </button>
+                          </>
+                        )}
                         <button
-                          onClick={() =>
-                            setReactPickerId(reactPickerId === m.id ? null : m.id)
-                          }
-                          title="React"
+                          onClick={() => setMenuMsgId(menuMsgId === m.id ? null : m.id)}
+                          title="More options"
                         >
-                          <Smile size={14} />
+                          <MoreVertical size={14} />
                         </button>
                       </div>
+
                       {reactPickerId === m.id && (
                         <div className="msg-emoji-picker">
                           {MSG_EMOJIS.map((em) => (
@@ -273,6 +413,41 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                               {em}
                             </button>
                           ))}
+                        </div>
+                      )}
+
+                      {menuMsgId === m.id && (
+                        <div className="msg-context-menu">
+                          {isMine && !isDeletedAll && m.content && (
+                            <button
+                              onClick={() => {
+                                setEditingMsgId(m.id);
+                                setEditText(m.content);
+                                setMenuMsgId(null);
+                              }}
+                            >
+                              <Edit3 size={13} /> Edit
+                            </button>
+                          )}
+                          {isMine && !isDeletedAll && (
+                            <>
+                              <button onClick={() => handleDeleteMessage(m.id, 'unsend')}>
+                                <RotateCcw size={13} /> Unsend
+                              </button>
+                              <button
+                                className="danger"
+                                onClick={() => handleDeleteMessage(m.id, 'everyone')}
+                              >
+                                <Trash2 size={13} /> Delete for Everyone
+                              </button>
+                            </>
+                          )}
+                          <button
+                            className="danger"
+                            onClick={() => handleDeleteMessage(m.id, 'me')}
+                          >
+                            <Trash2 size={13} /> Delete for Me
+                          </button>
                         </div>
                       )}
                     </div>
@@ -287,7 +462,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
             {replyTo && (
               <div className="chat-reply-banner">
-                <span>Replying to: "{replyTo.content || 'Media'}"</span>
+                <span>Replying to: &quot;{replyTo.content || 'Media'}&quot;</span>
                 <button className="icon-btn" onClick={() => setReplyTo(null)}>
                   <X size={15} />
                 </button>
@@ -326,6 +501,41 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           </>
         )}
       </section>
+
+      {forwardMsg && (
+        <div className="modal-overlay" onClick={() => setForwardMsg(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Forward Message To</h3>
+              <button className="icon-btn" onClick={() => setForwardMsg(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="relation-list">
+                {conversations.map((c) => (
+                  <div key={c.user.id} className="relation-row">
+                    <div className="relation-user">
+                      <img src={mediaUrl(c.user.avatar)} alt={c.user.name} className="avatar-sm" />
+                      <div>
+                        <strong>{c.user.name}</strong>
+                        <span className="muted">@{c.user.username}</span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={() => handleForwardTo(c.user)}
+                    >
+                      <Send size={13} /> Send
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
