@@ -241,12 +241,15 @@ export default function AuthPage() {
           <div className="ent-brand-group">
             <img src="/logo.png" alt="Bondly" className="ent-top-logo" />
             <a
-              href="https://www.kineticcodelabs.in"
+              href="https://www.kineticcodelabs.in/?ref=Partner%20Client"
               target="_blank"
-              rel="noreferrer"
-              className="ent-kcl-badge"
+              rel="noopener noreferrer"
             >
-              by Kinetic Code Labs <ExternalLink size={12} />
+              <img
+                src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                alt="Engineered by Kinetic Code Labs"
+                height="40"
+              />
             </a>
           </div>
 
@@ -719,8 +722,16 @@ export default function AuthPage() {
             <button type="button" onClick={() => setInfoModal('privacy')}>Privacy Policy</button>
             <button type="button" onClick={() => setInfoModal('help')}>Help Center</button>
             <button type="button" onClick={() => setInfoModal('faq')}>FAQs</button>
-            <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer">
-              kineticcodelabs.in ↗
+            <a
+              href="https://www.kineticcodelabs.in/?ref=Partner%20Client"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <img
+                src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                alt="Engineered by Kinetic Code Labs"
+                height="44"
+              />
             </a>
           </div>
         </div>

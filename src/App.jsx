@@ -332,6 +332,18 @@ function MainApp() {
                 <Menu size={20} />
                 <span>More &amp; Settings</span>
               </button>
+              <a
+                href="https://www.kineticcodelabs.in/?ref=Partner%20Client"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ marginTop: '12px', display: 'inline-block', paddingLeft: '8px' }}
+              >
+                <img
+                  src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                  alt="Engineered by Kinetic Code Labs"
+                  height="40"
+                />
+              </a>
             </div>
           </aside>
         )}
