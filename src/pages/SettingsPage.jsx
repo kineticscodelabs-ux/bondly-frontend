@@ -106,6 +106,8 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [baileys, setBaileys] = useState({ status: 'disconnected', connected: false, qrDataUrl: null });
+  const [baileysBusy, setBaileysBusy] = useState(false);
 
   // Hidden words & user search for relations
   const [hiddenWords, setHiddenWords] = useState('');
@@ -151,6 +153,47 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
     }, 220);
     return () => clearTimeout(timer);
   }, [peopleSearch]);
+
+  useEffect(() => {
+    if (section !== 'security') return;
+    let active = true;
+    const fetchStatus = () => {
+      apiRequest('/api/auth/whatsapp/baileys/status')
+        .then((d) => { if (active) setBaileys(d); })
+        .catch(() => {});
+    };
+    fetchStatus();
+    const timer = setInterval(fetchStatus, 2500);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [section]);
+
+  const handleConnectBaileys = async () => {
+    setBaileysBusy(true);
+    try {
+      const d = await apiRequest('/api/auth/whatsapp/baileys/connect', { method: 'POST' });
+      setBaileys(d);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBaileysBusy(false);
+    }
+  };
+
+  const handleLogoutBaileys = async () => {
+    setBaileysBusy(true);
+    try {
+      const d = await apiRequest('/api/auth/whatsapp/baileys/logout', { method: 'POST' });
+      setBaileys(d);
+      showToast('WhatsApp disconnected');
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setBaileysBusy(false);
+    }
+  };
 
   const updateSetting = async (patch) => {
     try {
@@ -574,6 +617,54 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
         {section === 'security' && (
           <div className="settings-panel-body">
             <h3>Account &amp; 2FA Security</h3>
+
+            <div className="baileys-card">
+              <div className="baileys-header">
+                <div>
+                  <strong>WhatsApp Gateway (Baileys QR)</strong>
+                  <p className="muted">
+                    Status:{' '}
+                    <span className={baileys.connected ? 'text-green' : ''}>
+                      {baileys.connected
+                        ? 'Connected'
+                        : baileys.status === 'qr_ready'
+                        ? 'Scan QR in WhatsApp -> Linked Devices'
+                        : baileys.status === 'connecting'
+                        ? 'Generating QR...'
+                        : 'Disconnected'}
+                    </span>
+                  </p>
+                </div>
+                {baileys.connected ? (
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={handleLogoutBaileys}
+                    disabled={baileysBusy}
+                  >
+                    Disconnect
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={handleConnectBaileys}
+                    disabled={baileysBusy}
+                  >
+                    {baileysBusy ? 'Starting...' : 'Connect WhatsApp'}
+                  </button>
+                )}
+              </div>
+              {baileys.qrDataUrl && !baileys.connected && (
+                <div className="baileys-qr-wrap">
+                  <img src={baileys.qrDataUrl} alt="WhatsApp QR Code" className="baileys-qr-img" />
+                  <span className="muted">Open WhatsApp → Settings → Linked Devices → Link a Device</span>
+                </div>
+              )}
+            </div>
+
+            <hr className="settings-divider" />
+
             <form onSubmit={handleSave2FA} className="settings-subform">
               <div className="channel-pills">
                 <button

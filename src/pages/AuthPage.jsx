@@ -50,11 +50,7 @@ export default function AuthPage() {
         body: JSON.stringify({ channel: activeChannel, target, purpose })
       });
       setOtpSent(true);
-      setInfo(
-        data.devOtp
-          ? `OTP sent via ${activeChannel} (Dev preview code: ${data.devOtp})`
-          : `OTP sent to your ${activeChannel}!`
-      );
+      setInfo(data.message || `OTP sent to your ${activeChannel}!`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -97,11 +93,7 @@ export default function AuthPage() {
             setTwoFaUserId(res.userId);
             setMode('2fa');
             setOtpCode('');
-            setInfo(
-              res.devOtp
-                ? `2FA code sent via ${res.channel} (Dev preview code: ${res.devOtp})`
-                : `Enter the 2FA code sent to your ${res.channel}.`
-            );
+            setInfo(`Enter the 2FA code sent to your ${res.channel}.`);
           }
         } else {
           const data = await apiRequest('/api/auth/messaging/login', {
@@ -476,17 +468,6 @@ export default function AuthPage() {
               </button>
             )}
           </form>
-
-          {mode === 'login' && authMethod === 'password' && (
-            <div className="demo-box">
-              <span>Quick Demo Accounts (password: <code>password123</code>):</span>
-              <div className="demo-chips">
-                <button type="button" onClick={() => fillDemo('aarav')}>Aarav</button>
-                <button type="button" onClick={() => fillDemo('priya')}>Priya</button>
-                <button type="button" onClick={() => fillDemo('rohan')}>Rohan</button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
