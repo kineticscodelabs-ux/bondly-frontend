@@ -22,7 +22,10 @@ import {
   LogOut,
   Phone,
   Video,
-  Menu
+  Menu,
+  Sun,
+  Moon,
+  Monitor
 } from 'lucide-react';
 
 function MainApp() {
@@ -35,6 +38,35 @@ function MainApp() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
   const [callState, setCallState] = useState(null);
+  const [themeMode, setThemeMode] = useState(() => localStorage.getItem('bondly_theme') || 'system');
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const resolved = themeMode === 'system' ? (mq.matches ? 'dark' : 'light') : themeMode;
+      document.documentElement.setAttribute('data-theme', resolved);
+      localStorage.setItem('bondly_theme', themeMode);
+    };
+    apply();
+    mq.addEventListener?.('change', apply);
+    return () => mq.removeEventListener?.('change', apply);
+  }, [themeMode]);
+
+  const handleThemeChange = (nextMode, persist = true) => {
+    setThemeMode(nextMode);
+    if (persist && user) {
+      apiRequest('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ theme: nextMode })
+      }).catch(() => {});
+    }
+  };
+
+  const cycleThemeMode = () => {
+    const order = ['light', 'dark', 'system'];
+    const next = order[(order.indexOf(themeMode) + 1) % order.length];
+    handleThemeChange(next, true);
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -52,7 +84,7 @@ function MainApp() {
     apiRequest('/api/settings')
       .then((d) => {
         if (d.settings?.theme) {
-          document.documentElement.setAttribute('data-theme', d.settings.theme);
+          setThemeMode(d.settings.theme);
         }
       })
       .catch(() => {});
@@ -209,6 +241,13 @@ function MainApp() {
             <span>{user.name.split(' ')[0]}</span>
           </button>
           <button
+            className="icon-btn"
+            onClick={cycleThemeMode}
+            title={`Switch Appearance: ${themeMode}`}
+          >
+            {themeMode === 'dark' ? <Moon size={18} /> : themeMode === 'light' ? <Sun size={18} /> : <Monitor size={18} />}
+          </button>
+          <button
             className={`icon-btn ${page === 'settings' ? 'active-icon-btn' : ''}`}
             onClick={() => setPage('settings')}
             title="Menu & Settings"
@@ -280,6 +319,13 @@ function MainApp() {
                 <span>My Profile</span>
               </button>
               <button
+                className="sidebar-item"
+                onClick={cycleThemeMode}
+              >
+                {themeMode === 'dark' ? <Moon size={20} /> : themeMode === 'light' ? <Sun size={20} /> : <Monitor size={20} />}
+                <span>Appearance: {themeMode === 'system' ? 'System' : themeMode === 'dark' ? 'Dark' : 'Light'}</span>
+              </button>
+              <button
                 className={`sidebar-item ${page === 'settings' ? 'active' : ''}`}
                 onClick={() => setPage('settings')}
               >
@@ -329,7 +375,8 @@ function MainApp() {
           )}
           {page === 'settings' && (
             <SettingsPage
-              onThemeChange={(theme) => document.documentElement.setAttribute('data-theme', theme)}
+              themeMode={themeMode}
+              onThemeChange={(theme) => handleThemeChange(theme, false)}
               onLogout={logout}
             />
           )}

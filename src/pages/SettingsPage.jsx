@@ -12,7 +12,9 @@ import {
   Share2,
   Type,
   Globe,
+  Sun,
   Moon,
+  Monitor,
   ShieldCheck,
   Search,
   LogOut,
@@ -79,7 +81,7 @@ function ToggleRow({ title, description, checked, onChange }) {
   );
 }
 
-export default function SettingsPage({ onThemeChange, onLogout }) {
+export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   const { user, setUser, socket } = useAuth();
   const [section, setSection] = useState('edit-profile');
   const [menuQuery, setMenuQuery] = useState('');
@@ -639,13 +641,29 @@ export default function SettingsPage({ onThemeChange, onLogout }) {
 
         {section === 'appearance' && settings && (
           <div className="settings-panel-body">
-            <h3>Language &amp; appearance</h3>
-            <ToggleRow
-              title="Dark mode"
-              description="Switch Bondly between light and dark theme in real time"
-              checked={settings.theme === 'dark'}
-              onChange={(v) => updateSetting({ theme: v ? 'dark' : 'light' })}
-            />
+            <h3>Switch appearance &amp; language</h3>
+            <p className="muted">Choose Light, Dark, or match your device System Default automatically.</p>
+            <div className="appearance-grid">
+              {[
+                { id: 'light', label: 'Light', icon: Sun },
+                { id: 'dark', label: 'Dark', icon: Moon },
+                { id: 'system', label: 'System Default', icon: Monitor }
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const active = (themeMode || settings.theme) === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`appearance-option ${active ? 'active' : ''}`}
+                    onClick={() => updateSetting({ theme: opt.id })}
+                  >
+                    <Icon size={20} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
             <div className="form-group">
               <label>Language</label>
               <select
