@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest, formatTimeAgo } from '../api';
+import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type } from 'lucide-react';
 
@@ -188,10 +188,10 @@ export default function StoriesBar({ onOpenProfile }) {
                 }
               >
                 {latest.media_type === 'image' && (
-                  <img src={latest.media_url} alt={group.user.name} className="story-thumb" />
+                  <img src={mediaUrl(latest.media_url)} alt={group.user.name} className="story-thumb" />
                 )}
                 {latest.media_type === 'video' && (
-                  <video src={latest.media_url} className="story-thumb" muted />
+                  <video src={mediaUrl(latest.media_url)} className="story-thumb" muted />
                 )}
                 {latest.media_type === 'text' && (
                   <p className="story-thumb-text">{latest.text_content}</p>
@@ -336,10 +336,10 @@ export default function StoriesBar({ onOpenProfile }) {
               </button>
 
               {currentStory.media_type === 'image' && (
-                <img src={currentStory.media_url} alt="Story" className="story-full-media" />
+                <img src={mediaUrl(currentStory.media_url)} alt="Story" className="story-full-media" />
               )}
               {currentStory.media_type === 'video' && (
-                <video src={currentStory.media_url} controls autoPlay className="story-full-media" />
+                <video src={mediaUrl(currentStory.media_url)} controls autoPlay className="story-full-media" />
               )}
               {currentStory.media_type === 'text' && (
                 <p className="story-full-text">{currentStory.text_content}</p>

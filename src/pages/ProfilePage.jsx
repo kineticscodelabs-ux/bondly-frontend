@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../api';
+import { apiRequest, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import CreatePost from '../components/CreatePost';
@@ -146,7 +146,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
       <div className="card profile-header-card">
         <div className="profile-cover-wrap">
           <img
-            src={profile.cover || 'https://images.unsplash.com/photo-1557683316-973673baf926?w=1200&q=80'}
+            src={mediaUrl(profile.cover) || 'https://images.unsplash.com/photo-1557683316-973673baf926?w=1200&q=80'}
             alt="Cover"
             className="profile-cover"
           />
@@ -154,7 +154,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
 
         <div className="profile-info-bar">
           <div className="profile-avatar-wrap">
-            <img src={profile.avatar} alt={profile.name} className="profile-avatar" />
+            <img src={mediaUrl(profile.avatar)} alt={profile.name} className="profile-avatar" />
           </div>
 
           <div className="profile-details">

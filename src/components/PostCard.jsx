@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { apiRequest, formatTimeAgo } from '../api';
+import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import {
   ThumbsUp,
@@ -218,13 +218,13 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
 
       {post.media_url && post.media_type === 'image' && (
         <div className="post-media-wrap">
-          <img src={post.media_url} alt="Post media" className="post-media" />
+          <img src={mediaUrl(post.media_url)} alt="Post media" className="post-media" />
         </div>
       )}
 
       {post.media_url && post.media_type === 'video' && (
         <div className="post-media-wrap">
-          <video src={post.media_url} controls className="post-media" />
+          <video src={mediaUrl(post.media_url)} controls className="post-media" />
         </div>
       )}
 

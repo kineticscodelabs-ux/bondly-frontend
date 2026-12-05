@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { apiRequest, formatTimeAgo } from '../api';
+import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { Phone, Video, Send, Image, Reply, Smile, X, ArrowLeft } from 'lucide-react';
 
@@ -245,10 +245,10 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                       )}
                       <div className="chat-bubble">
                         {m.media_url && m.media_type === 'image' && (
-                          <img src={m.media_url} alt="Chat media" className="chat-media" />
+                          <img src={mediaUrl(m.media_url)} alt="Chat media" className="chat-media" />
                         )}
                         {m.media_url && m.media_type === 'video' && (
-                          <video src={m.media_url} controls className="chat-media" />
+                          <video src={mediaUrl(m.media_url)} controls className="chat-media" />
                         )}
                         {m.content && <p>{m.content}</p>}
                         {m.reaction && <span className="msg-reaction-pill">{m.reaction}</span>}

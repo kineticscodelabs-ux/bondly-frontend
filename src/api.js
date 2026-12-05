@@ -1,5 +1,20 @@
 const TOKEN_KEY = 'socialsphere_token';
-export const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+const DEFAULT_PROD_API = 'https://bondly-backend-etbj.onrender.com';
+export const API_BASE = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? DEFAULT_PROD_API : '')
+).replace(/\/+$/, '');
+
+export function mediaUrl(path) {
+  if (!path) return '';
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
+    return path;
+  }
+  if (path.startsWith('/uploads')) {
+    return `${API_BASE}${path}`;
+  }
+  return path;
+}
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
