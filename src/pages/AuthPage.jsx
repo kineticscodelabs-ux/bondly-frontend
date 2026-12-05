@@ -246,7 +246,7 @@ export default function AuthPage() {
               rel="noopener noreferrer"
             >
               <img
-                src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                src="/kcl-badge.svg"
                 alt="Engineered by Kinetic Code Labs"
                 height="40"
               />
@@ -728,7 +728,7 @@ export default function AuthPage() {
               rel="noopener noreferrer"
             >
               <img
-                src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                src="/kcl-badge.svg"
                 alt="Engineered by Kinetic Code Labs"
                 height="44"
               />

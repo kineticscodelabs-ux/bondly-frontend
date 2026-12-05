@@ -339,7 +339,7 @@ function MainApp() {
                 style={{ marginTop: '12px', display: 'inline-block', paddingLeft: '8px' }}
               >
                 <img
-                  src="https://www.kineticcodelabs.in/badge.svg?brand=Partner%20Client"
+                  src="/kcl-badge.svg"
                   alt="Engineered by Kinetic Code Labs"
                   height="40"
                 />
