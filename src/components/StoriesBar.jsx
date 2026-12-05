@@ -1,0 +1,383 @@
+import React, { useEffect, useState } from 'react';
+import { apiRequest, formatTimeAgo } from '../api';
+import { useAuth } from '../context/AuthContext';
+import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type } from 'lucide-react';
+
+const GRADIENTS = [
+  'linear-gradient(135deg, #6366f1, #ec4899)',
+  'linear-gradient(135deg, #0ea5e9, #10b981)',
+  'linear-gradient(135deg, #f59e0b, #ef4444)',
+  'linear-gradient(135deg, #8b5cf6, #3b82f6)',
+  'linear-gradient(135deg, #111827, #374151)'
+];
+
+const STORY_EMOJIS = ['❤️', '🔥', '😂', '😮', '👏'];
+
+export default function StoriesBar({ onOpenProfile }) {
+  const { user } = useAuth();
+  const [storyGroups, setStoryGroups] = useState([]);
+  const [activeGroupIdx, setActiveGroupIdx] = useState(null);
+  const [activeStoryIdx, setActiveStoryIdx] = useState(0);
+  const [replyText, setReplyText] = useState('');
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  // Create story modal state
+  const [showCreate, setShowCreate] = useState(false);
+  const [storyMode, setStoryMode] = useState('text');
+  const [textContent, setTextContent] = useState('');
+  const [bgColor, setBgColor] = useState(GRADIENTS[0]);
+  const [mediaFile, setMediaFile] = useState(null);
+  const [mediaPreview, setMediaPreview] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const loadStories = async () => {
+    try {
+      const data = await apiRequest('/api/stories');
+      setStoryGroups(data.storyGroups || []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  useEffect(() => {
+    loadStories();
+  }, []);
+
+  const currentGroup = activeGroupIdx !== null ? storyGroups[activeGroupIdx] : null;
+  const currentStory = currentGroup ? currentGroup.stories[activeStoryIdx] : null;
+
+  useEffect(() => {
+    if (!currentStory || currentStory.media_type === 'video') return;
+    const timer = setTimeout(() => {
+      handleNextStory();
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [activeGroupIdx, activeStoryIdx, storyGroups]);
+
+  const handleNextStory = () => {
+    if (!currentGroup) return;
+    if (activeStoryIdx < currentGroup.stories.length - 1) {
+      setActiveStoryIdx(activeStoryIdx + 1);
+    } else if (activeGroupIdx < storyGroups.length - 1) {
+      setActiveGroupIdx(activeGroupIdx + 1);
+      setActiveStoryIdx(0);
+    } else {
+      setActiveGroupIdx(null);
+      setActiveStoryIdx(0);
+    }
+  };
+
+  const handlePrevStory = () => {
+    if (!currentGroup) return;
+    if (activeStoryIdx > 0) {
+      setActiveStoryIdx(activeStoryIdx - 1);
+    } else if (activeGroupIdx > 0) {
+      const prevGroup = storyGroups[activeGroupIdx - 1];
+      setActiveGroupIdx(activeGroupIdx - 1);
+      setActiveStoryIdx(prevGroup.stories.length - 1);
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMediaFile(file);
+    setMediaPreview(URL.createObjectURL(file));
+    setStoryMode('media');
+  };
+
+  const handleCreateStory = async (e) => {
+    e.preventDefault();
+    setUploading(true);
+    try {
+      const formData = new FormData();
+      if (storyMode === 'media' && mediaFile) {
+        formData.append('media', mediaFile);
+        formData.append('textContent', textContent);
+      } else {
+        formData.append('textContent', textContent);
+        formData.append('bgColor', bgColor);
+      }
+      await apiRequest('/api/stories', { method: 'POST', body: formData });
+      setShowCreate(false);
+      setTextContent('');
+      setMediaFile(null);
+      setMediaPreview('');
+      await loadStories();
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleReactStory = async (emoji) => {
+    if (!currentStory) return;
+    try {
+      await apiRequest(`/api/stories/${currentStory.id}/react`, {
+        method: 'POST',
+        body: JSON.stringify({ type: emoji })
+      });
+      setFeedbackMsg(`Reacted ${emoji}`);
+      setTimeout(() => setFeedbackMsg(''), 1800);
+      loadStories();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleReplyStory = async (e) => {
+    e.preventDefault();
+    if (!replyText.trim() || !currentStory) return;
+    try {
+      await apiRequest(`/api/stories/${currentStory.id}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ content: replyText })
+      });
+      setReplyText('');
+      setFeedbackMsg('Reply sent!');
+      setTimeout(() => setFeedbackMsg(''), 2000);
+      loadStories();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteStory = async () => {
+    if (!currentStory) return;
+    try {
+      await apiRequest(`/api/stories/${currentStory.id}`, { method: 'DELETE' });
+      setActiveGroupIdx(null);
+      setActiveStoryIdx(0);
+      loadStories();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  return (
+    <>
+      <div className="stories-bar">
+        <button className="story-card story-create-card" onClick={() => setShowCreate(true)}>
+          <div className="story-create-img-wrap">
+            <img src={user?.avatar} alt={user?.name} />
+            <div className="story-create-plus">
+              <Plus size={18} />
+            </div>
+          </div>
+          <span>Create Story</span>
+        </button>
+
+        {storyGroups.map((group, idx) => {
+          const latest = group.stories[group.stories.length - 1];
+          return (
+            <button
+              key={group.user.id}
+              className="story-card"
+              onClick={() => {
+                setActiveGroupIdx(idx);
+                setActiveStoryIdx(0);
+              }}
+            >
+              <div
+                className="story-preview-bg"
+                style={
+                  latest.media_type === 'text'
+                    ? { background: latest.bg_color }
+                    : undefined
+                }
+              >
+                {latest.media_type === 'image' && (
+                  <img src={latest.media_url} alt={group.user.name} className="story-thumb" />
+                )}
+                {latest.media_type === 'video' && (
+                  <video src={latest.media_url} className="story-thumb" muted />
+                )}
+                {latest.media_type === 'text' && (
+                  <p className="story-thumb-text">{latest.text_content}</p>
+                )}
+              </div>
+              <div className="story-avatar-ring">
+                <img src={group.user.avatar} alt={group.user.name} />
+              </div>
+              <span className="story-author-name">{group.user.name}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Create Story Modal */}
+      {showCreate && (
+        <div className="modal-overlay" onClick={() => setShowCreate(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Create Story</h3>
+              <button className="icon-btn" onClick={() => setShowCreate(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="story-mode-tabs">
+              <button
+                type="button"
+                className={storyMode === 'text' ? 'active' : ''}
+                onClick={() => setStoryMode('text')}
+              >
+                <Type size={16} /> Text Story
+              </button>
+              <label className={storyMode === 'media' ? 'active' : ''}>
+                <Image size={16} /> Photo / Video
+                <input type="file" accept="image/*,video/*" hidden onChange={handleFileChange} />
+              </label>
+            </div>
+
+            <form onSubmit={handleCreateStory} className="modal-body">
+              {storyMode === 'text' ? (
+                <>
+                  <div className="story-text-preview" style={{ background: bgColor }}>
+                    <textarea
+                      placeholder="Write something for your story..."
+                      value={textContent}
+                      onChange={(e) => setTextContent(e.target.value)}
+                      maxLength={200}
+                    />
+                  </div>
+                  <div className="gradient-picker">
+                    {GRADIENTS.map((g) => (
+                      <button
+                        key={g}
+                        type="button"
+                        className={`gradient-dot ${bgColor === g ? 'selected' : ''}`}
+                        style={{ background: g }}
+                        onClick={() => setBgColor(g)}
+                      />
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="story-media-upload">
+                  {mediaPreview ? (
+                    mediaFile?.type.startsWith('video/') ? (
+                      <video src={mediaPreview} controls className="preview-media" />
+                    ) : (
+                      <img src={mediaPreview} alt="Preview" className="preview-media" />
+                    )
+                  ) : (
+                    <p className="muted">Select a photo or video above.</p>
+                  )}
+                  <input
+                    type="text"
+                    placeholder="Add a caption (optional)..."
+                    value={textContent}
+                    onChange={(e) => setTextContent(e.target.value)}
+                  />
+                </div>
+              )}
+
+              <button type="submit" className="btn-primary btn-full" disabled={uploading}>
+                {uploading ? 'Sharing Story...' : 'Share to Story'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Story Viewer Modal */}
+      {currentGroup && currentStory && (
+        <div className="story-viewer-overlay" onClick={() => setActiveGroupIdx(null)}>
+          <div className="story-viewer-box" onClick={(e) => e.stopPropagation()}>
+            <div className="story-progress-bars">
+              {currentGroup.stories.map((s, i) => (
+                <div key={s.id} className="story-progress-track">
+                  <div
+                    className={`story-progress-fill ${
+                      i < activeStoryIdx ? 'done' : i === activeStoryIdx ? 'active' : ''
+                    }`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="story-viewer-header">
+              <div
+                className="story-viewer-user"
+                onClick={() => {
+                  setActiveGroupIdx(null);
+                  onOpenProfile(currentGroup.user.id);
+                }}
+              >
+                <img src={currentGroup.user.avatar} alt={currentGroup.user.name} />
+                <div>
+                  <strong>{currentGroup.user.name}</strong>
+                  <span>{formatTimeAgo(currentStory.created_at)}</span>
+                </div>
+              </div>
+              <div className="story-viewer-actions">
+                {currentStory.user_id === user?.id && (
+                  <button className="icon-btn-dark" onClick={handleDeleteStory} title="Delete Story">
+                    <Trash2 size={18} />
+                  </button>
+                )}
+                <button className="icon-btn-dark" onClick={() => setActiveGroupIdx(null)}>
+                  <X size={20} />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="story-viewer-content"
+              style={
+                currentStory.media_type === 'text'
+                  ? { background: currentStory.bg_color }
+                  : undefined
+              }
+            >
+              <button className="story-nav-btn left" onClick={handlePrevStory}>
+                <ChevronLeft size={26} />
+              </button>
+
+              {currentStory.media_type === 'image' && (
+                <img src={currentStory.media_url} alt="Story" className="story-full-media" />
+              )}
+              {currentStory.media_type === 'video' && (
+                <video src={currentStory.media_url} controls autoPlay className="story-full-media" />
+              )}
+              {currentStory.media_type === 'text' && (
+                <p className="story-full-text">{currentStory.text_content}</p>
+              )}
+              {currentStory.media_type !== 'text' && currentStory.text_content && (
+                <div className="story-caption-overlay">{currentStory.text_content}</div>
+              )}
+
+              <button className="story-nav-btn right" onClick={handleNextStory}>
+                <ChevronRight size={26} />
+              </button>
+            </div>
+
+            {feedbackMsg && <div className="story-feedback-pill">{feedbackMsg}</div>}
+
+            <div className="story-viewer-footer">
+              <div className="story-emoji-bar">
+                {STORY_EMOJIS.map((emoji) => (
+                  <button key={emoji} type="button" onClick={() => handleReactStory(emoji)}>
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <form className="story-reply-form" onSubmit={handleReplyStory}>
+                <input
+                  type="text"
+                  placeholder={`Reply to ${currentGroup.user.name}...`}
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                />
+                <button type="submit" className="icon-btn-primary">
+                  <Send size={16} />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

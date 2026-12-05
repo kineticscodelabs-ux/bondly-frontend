@@ -1,0 +1,444 @@
+import React, { useState } from 'react';
+import { apiRequest, formatTimeAgo } from '../api';
+import { useAuth } from '../context/AuthContext';
+import {
+  ThumbsUp,
+  MessageSquare,
+  Share2,
+  MoreHorizontal,
+  Edit3,
+  Trash2,
+  Send,
+  CornerDownRight,
+  Copy,
+  Check
+} from 'lucide-react';
+
+const REACTIONS = [
+  { type: 'like', emoji: '👍', label: 'Like' },
+  { type: 'love', emoji: '❤️', label: 'Love' },
+  { type: 'haha', emoji: '😂', label: 'Haha' },
+  { type: 'wow', emoji: '😮', label: 'Wow' },
+  { type: 'sad', emoji: '😢', label: 'Sad' },
+  { type: 'angry', emoji: '😡', label: 'Angry' }
+];
+
+const EMOJI_MAP = Object.fromEntries(REACTIONS.map((r) => [r.type, r.emoji]));
+
+export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOpenProfile }) {
+  const { user } = useAuth();
+  const [post, setPost] = useState(initialPost);
+  const [showMenu, setShowMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editContent, setEditContent] = useState(post.content);
+  const [showReactions, setShowReactions] = useState(false);
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [shareCaption, setShareCaption] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  // Sync if parent updates post
+  React.useEffect(() => {
+    setPost(initialPost);
+  }, [initialPost]);
+
+  const isOwner = user?.id === post.user_id;
+
+  const handleReact = async (type) => {
+    setShowReactions(false);
+    try {
+      const data = await apiRequest(`/api/posts/${post.id}/react`, {
+        method: 'POST',
+        body: JSON.stringify({ type })
+      });
+      setPost(data.post);
+      onUpdated?.(data.post);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveEdit = async () => {
+    try {
+      const data = await apiRequest(`/api/posts/${post.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ content: editContent })
+      });
+      setPost(data.post);
+      setEditing(false);
+      onUpdated?.(data.post);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm('Delete this post?')) return;
+    try {
+      await apiRequest(`/api/posts/${post.id}`, { method: 'DELETE' });
+      onDeleted?.(post.id);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleAddComment = async (e, parentId = null) => {
+    e.preventDefault();
+    const text = parentId ? replyText : commentText;
+    if (!text.trim()) return;
+    try {
+      const data = await apiRequest(`/api/posts/${post.id}/comments`, {
+        method: 'POST',
+        body: JSON.stringify({ content: text, parentId })
+      });
+      setPost(data.post);
+      if (parentId) {
+        setReplyText('');
+        setReplyingTo(null);
+      } else {
+        setCommentText('');
+        setShowComments(true);
+      }
+      onUpdated?.(data.post);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    try {
+      const data = await apiRequest(`/api/posts/${post.id}/comments/${commentId}`, {
+        method: 'DELETE'
+      });
+      setPost(data.post);
+      onUpdated?.(data.post);
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleReactComment = async (commentId) => {
+    try {
+      const data = await apiRequest(`/api/posts/${post.id}/comments/${commentId}/react`, {
+        method: 'POST'
+      });
+      setPost(data.post);
+      onUpdated?.(data.post);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSharePost = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest(`/api/posts/${post.id}/share`, {
+        method: 'POST',
+        body: JSON.stringify({ caption: shareCaption })
+      });
+      setShowShareModal(false);
+      setShareCaption('');
+      setPost((prev) => ({ ...prev, shares_count: (prev.shares_count || 0) + 1 }));
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard?.writeText(`${window.location.origin}/?post=${post.id}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const activeReactionObj = REACTIONS.find((r) => r.type === post.userReaction);
+  const topEmojis = Object.keys(post.reactionCounts || {}).slice(0, 3);
+
+  return (
+    <article className="card post-card">
+      <div className="post-header">
+        <div className="post-author" onClick={() => onOpenProfile?.(post.author?.id)}>
+          <img src={post.author?.avatar} alt={post.author?.name} className="avatar-md" />
+          <div>
+            <h4>{post.author?.name}</h4>
+            <span className="post-time">
+              @{post.author?.username} · {formatTimeAgo(post.created_at)}
+              {post.updated_at > post.created_at + 1000 ? ' (edited)' : ''}
+              <span className={`category-tag tag-${post.category || 'post'}`}>
+                {post.category === 'vibe' ? 'Vibe' : post.category === 'fragment' ? 'Fragment' : 'Post'}
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {isOwner && (
+          <div className="post-owner-actions">
+            <button
+              className="icon-btn"
+              title="Edit Post"
+              onClick={() => {
+                setEditing(!editing);
+                setEditContent(post.content);
+              }}
+            >
+              <Edit3 size={16} />
+            </button>
+            <button
+              className="icon-btn danger-icon"
+              title="Delete Post"
+              onClick={handleDelete}
+            >
+              <Trash2 size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {editing ? (
+        <div className="edit-post-box">
+          <textarea
+            rows={3}
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+          />
+          <div className="edit-post-actions">
+            <button className="btn-ghost btn-sm" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            <button className="btn-primary btn-sm" onClick={handleSaveEdit}>
+              Save
+            </button>
+          </div>
+        </div>
+      ) : (
+        post.content && <p className="post-content">{post.content}</p>
+      )}
+
+      {post.media_url && post.media_type === 'image' && (
+        <div className="post-media-wrap">
+          <img src={post.media_url} alt="Post media" className="post-media" />
+        </div>
+      )}
+
+      {post.media_url && post.media_type === 'video' && (
+        <div className="post-media-wrap">
+          <video src={post.media_url} controls className="post-media" />
+        </div>
+      )}
+
+      {post.sharedPost && (
+        <div className="shared-post-embed" onClick={() => onOpenProfile?.(post.sharedPost.author?.id)}>
+          <div className="shared-post-header">
+            <img src={post.sharedPost.author?.avatar} alt={post.sharedPost.author?.name} className="avatar-xs" />
+            <strong>{post.sharedPost.author?.name}</strong>
+            <span>· {formatTimeAgo(post.sharedPost.created_at)}</span>
+          </div>
+          {post.sharedPost.content && <p>{post.sharedPost.content}</p>}
+          {post.sharedPost.media_url && post.sharedPost.media_type === 'image' && (
+            <img src={post.sharedPost.media_url} alt="Shared" className="shared-media" />
+          )}
+          {post.sharedPost.media_url && post.sharedPost.media_type === 'video' && (
+            <video src={post.sharedPost.media_url} controls className="shared-media" />
+          )}
+        </div>
+      )}
+
+      <div className="post-stats">
+        <div className="reactions-summary">
+          {topEmojis.map((t) => (
+            <span key={t} className="reaction-badge">{EMOJI_MAP[t]}</span>
+          ))}
+          {post.totalReactions > 0 && <span>{post.totalReactions}</span>}
+        </div>
+        <div className="post-counts-right">
+          <button onClick={() => setShowComments(!showComments)}>
+            {post.totalComments || 0} comments
+          </button>
+          <span>{post.shares_count || 0} shares</span>
+        </div>
+      </div>
+
+      <div className="post-actions-bar">
+        <div
+          className="reaction-trigger-wrap"
+          onMouseEnter={() => setShowReactions(true)}
+          onMouseLeave={() => setShowReactions(false)}
+        >
+          {showReactions && (
+            <div className="reaction-picker">
+              {REACTIONS.map((r) => (
+                <button
+                  key={r.type}
+                  type="button"
+                  title={r.label}
+                  onClick={() => handleReact(r.type)}
+                >
+                  {r.emoji}
+                </button>
+              ))}
+            </div>
+          )}
+          <button
+            className={`action-btn ${post.userReaction ? 'reacted' : ''}`}
+            onClick={() => handleReact(post.userReaction || 'like')}
+          >
+            {activeReactionObj ? (
+              <span>{activeReactionObj.emoji}</span>
+            ) : (
+              <ThumbsUp size={17} />
+            )}
+            <span>{activeReactionObj ? activeReactionObj.label : 'Like'}</span>
+          </button>
+        </div>
+
+        <button className="action-btn" onClick={() => setShowComments(!showComments)}>
+          <MessageSquare size={17} />
+          <span>Comment</span>
+        </button>
+
+        <button className="action-btn" onClick={() => setShowShareModal(true)}>
+          <Share2 size={17} />
+          <span>Share</span>
+        </button>
+      </div>
+
+      {showComments && (
+        <div className="comments-section">
+          <form className="comment-input-row" onSubmit={(e) => handleAddComment(e, null)}>
+            <img src={user?.avatar} alt={user?.name} className="avatar-xs" />
+            <input
+              type="text"
+              placeholder="Write a comment..."
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+            />
+            <button type="submit" className="icon-btn-primary">
+              <Send size={15} />
+            </button>
+          </form>
+
+          <div className="comments-list">
+            {(post.comments || []).map((c) => (
+              <div key={c.id} className="comment-thread">
+                <div className="comment-item">
+                  <img
+                    src={c.author?.avatar}
+                    alt={c.author?.name}
+                    className="avatar-xs clickable"
+                    onClick={() => onOpenProfile?.(c.author?.id)}
+                  />
+                  <div className="comment-body">
+                    <div className="comment-bubble">
+                      <strong onClick={() => onOpenProfile?.(c.author?.id)}>{c.author?.name}</strong>
+                      <p>{c.content}</p>
+                    </div>
+                    <div className="comment-meta">
+                      <span>{formatTimeAgo(c.created_at)}</span>
+                      <button
+                        className={c.userReaction ? 'active' : ''}
+                        onClick={() => handleReactComment(c.id)}
+                      >
+                        Like {c.reactionsCount > 0 ? `(${c.reactionsCount})` : ''}
+                      </button>
+                      <button onClick={() => setReplyingTo(replyingTo === c.id ? null : c.id)}>
+                        Reply
+                      </button>
+                      {(c.user_id === user?.id || isOwner) && (
+                        <button className="danger" onClick={() => handleDeleteComment(c.id)}>
+                          Delete
+                        </button>
+                      )}
+                    </div>
+
+                    {replyingTo === c.id && (
+                      <form className="reply-input-row" onSubmit={(e) => handleAddComment(e, c.id)}>
+                        <input
+                          type="text"
+                          placeholder={`Reply to ${c.author?.name}...`}
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          autoFocus
+                        />
+                        <button type="submit" className="icon-btn-primary">
+                          <Send size={14} />
+                        </button>
+                      </form>
+                    )}
+
+                    {(c.replies || []).length > 0 && (
+                      <div className="replies-list">
+                        {c.replies.map((r) => (
+                          <div key={r.id} className="comment-item reply-item">
+                            <CornerDownRight size={14} className="reply-arrow" />
+                            <img
+                              src={r.author?.avatar}
+                              alt={r.author?.name}
+                              className="avatar-xs clickable"
+                              onClick={() => onOpenProfile?.(r.author?.id)}
+                            />
+                            <div className="comment-body">
+                              <div className="comment-bubble">
+                                <strong onClick={() => onOpenProfile?.(r.author?.id)}>
+                                  {r.author?.name}
+                                </strong>
+                                <p>{r.content}</p>
+                              </div>
+                              <div className="comment-meta">
+                                <span>{formatTimeAgo(r.created_at)}</span>
+                                <button
+                                  className={r.userReaction ? 'active' : ''}
+                                  onClick={() => handleReactComment(r.id)}
+                                >
+                                  Like {r.reactionsCount > 0 ? `(${r.reactionsCount})` : ''}
+                                </button>
+                                {(r.user_id === user?.id || isOwner) && (
+                                  <button className="danger" onClick={() => handleDeleteComment(r.id)}>
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showShareModal && (
+        <div className="modal-overlay" onClick={() => setShowShareModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Share Post</h3>
+              <button className="icon-btn" onClick={() => setShowShareModal(false)}>✕</button>
+            </div>
+            <form onSubmit={handleSharePost} className="modal-body">
+              <textarea
+                rows={3}
+                placeholder="Say something about this post (optional)..."
+                value={shareCaption}
+                onChange={(e) => setShareCaption(e.target.value)}
+              />
+              <div className="share-modal-actions">
+                <button type="button" className="btn-ghost" onClick={handleCopyLink}>
+                  {copied ? <Check size={16} /> : <Copy size={16} />}
+                  <span>{copied ? 'Link Copied!' : 'Copy Link'}</span>
+                </button>
+                <button type="submit" className="btn-primary">
+                  Share to Feed
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}

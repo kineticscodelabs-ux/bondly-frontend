@@ -1,0 +1,380 @@
+import React, { useEffect, useState } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { apiRequest } from './api';
+import AuthPage from './pages/AuthPage';
+import FeedPage from './pages/FeedPage';
+import VibesPage from './pages/VibesPage';
+import ExplorePage from './pages/ExplorePage';
+import MessagesPage from './pages/MessagesPage';
+import NotificationsPage from './pages/NotificationsPage';
+import ProfilePage from './pages/ProfilePage';
+import CallOverlay from './components/CallOverlay';
+import {
+  Home,
+  Film,
+  Sparkles,
+  Compass,
+  MessageCircle,
+  Bell,
+  User,
+  Search,
+  LogOut,
+  Phone,
+  Video
+} from 'lucide-react';
+
+function MainApp() {
+  const { user, loading, logout, socket, onlineUserIds } = useAuth();
+  const [page, setPage] = useState('feed'); // 'feed' | 'explore' | 'messages' | 'notifications' | 'profile'
+  const [profileId, setProfileId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeChatUser, setActiveChatUser] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadNotifs, setUnreadNotifs] = useState(0);
+  const [contacts, setContacts] = useState([]);
+  const [callState, setCallState] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    apiRequest('/api/notifications')
+      .then((d) => {
+        setNotifications(d.notifications || []);
+        setUnreadNotifs(d.unreadCount || 0);
+      })
+      .catch(console.error);
+
+    apiRequest('/api/users/suggestions')
+      .then((d) => setContacts(d.users || []))
+      .catch(console.error);
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onNotif = (notif) => {
+      setNotifications((prev) => [notif, ...prev]);
+      setUnreadNotifs((c) => c + 1);
+    };
+
+    const onIncomingCall = ({ from, offer, callType, caller }) => {
+      setCallState({
+        status: 'incoming',
+        callType,
+        offer,
+        peer: caller || { id: from, name: 'User', avatar: '' }
+      });
+    };
+
+    socket.on('notification:new', onNotif);
+    socket.on('call:incoming', onIncomingCall);
+
+    return () => {
+      socket.off('notification:new', onNotif);
+      socket.off('call:incoming', onIncomingCall);
+    };
+  }, [socket]);
+
+  if (loading) {
+    return <div className="splash-loader">Loading Bondly...</div>;
+  }
+
+  if (!user) {
+    return <AuthPage />;
+  }
+
+  const openProfile = (id) => {
+    setProfileId(id || user.id);
+    setPage('profile');
+  };
+
+  const openChat = (peerUser) => {
+    setActiveChatUser(peerUser);
+    setPage('messages');
+  };
+
+  const startCall = (peerUser, callType) => {
+    setCallState({
+      status: 'calling',
+      callType,
+      peer: peerUser
+    });
+  };
+
+  const handleMarkRead = async (id) => {
+    await apiRequest(`/api/notifications/${id}/read`, { method: 'PUT' });
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: 1 } : n))
+    );
+    setUnreadNotifs((c) => Math.max(0, c - 1));
+  };
+
+  const handleMarkAllRead = async () => {
+    await apiRequest('/api/notifications/read-all', { method: 'PUT' });
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+    setUnreadNotifs(0);
+  };
+
+  const handleTopSearch = (e) => {
+    e.preventDefault();
+    setPage('explore');
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <button
+            className="logo-btn"
+            onClick={() => setPage('feed')}
+          >
+            <img src="/logo.png" alt="Bondly — Real People, Real Connections." className="topbar-full-logo" />
+            <img src="/icon.png" alt="Bondly" className="topbar-mobile-icon" />
+          </button>
+
+          <form className="topbar-search" onSubmit={handleTopSearch}>
+            <Search size={16} />
+            <input
+              type="text"
+              placeholder="Search people or posts..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (page !== 'explore' && e.target.value.trim()) {
+                  setPage('explore');
+                }
+              }}
+            />
+          </form>
+        </div>
+
+        <nav className="topbar-nav">
+          <button
+            className={`nav-tab ${page === 'feed' ? 'active' : ''}`}
+            onClick={() => setPage('feed')}
+            title="Home Feed"
+          >
+            <Home size={20} />
+          </button>
+          <button
+            className={`nav-tab ${page === 'vibes' ? 'active' : ''}`}
+            onClick={() => setPage('vibes')}
+            title="Vibes (Short Videos)"
+          >
+            <Film size={20} />
+          </button>
+          <button
+            className={`nav-tab ${page === 'fragments' ? 'active' : ''}`}
+            onClick={() => setPage('fragments')}
+            title="Fragments"
+          >
+            <Sparkles size={20} />
+          </button>
+          <button
+            className={`nav-tab ${page === 'explore' ? 'active' : ''}`}
+            onClick={() => setPage('explore')}
+            title="Search & Explore"
+          >
+            <Compass size={20} />
+          </button>
+          <button
+            className={`nav-tab ${page === 'messages' ? 'active' : ''}`}
+            onClick={() => setPage('messages')}
+            title="Messages & Calls"
+          >
+            <MessageCircle size={20} />
+          </button>
+          <button
+            className={`nav-tab ${page === 'notifications' ? 'active' : ''}`}
+            onClick={() => setPage('notifications')}
+            title="Notifications"
+          >
+            <Bell size={20} />
+            {unreadNotifs > 0 && <span className="nav-badge">{unreadNotifs}</span>}
+          </button>
+        </nav>
+
+        <div className="topbar-right">
+          <button className="user-pill" onClick={() => openProfile(user.id)}>
+            <img src={user.avatar} alt={user.name} className="avatar-xs" />
+            <span>{user.name.split(' ')[0]}</span>
+          </button>
+          <button className="icon-btn" onClick={logout} title="Log Out">
+            <LogOut size={18} />
+          </button>
+        </div>
+      </header>
+
+      <div className={`app-body ${page === 'messages' ? 'full-width' : ''}`}>
+        {page !== 'messages' && (
+          <aside className="left-sidebar">
+            <div className="sidebar-menu">
+              <button className="sidebar-item" onClick={() => openProfile(user.id)}>
+                <img src={user.avatar} alt={user.name} className="avatar-sm" />
+                <span>{user.name}</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'feed' ? 'active' : ''}`}
+                onClick={() => setPage('feed')}
+              >
+                <Home size={20} />
+                <span>Home Feed</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'vibes' ? 'active' : ''}`}
+                onClick={() => setPage('vibes')}
+              >
+                <Film size={20} />
+                <span>Vibes</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'fragments' ? 'active' : ''}`}
+                onClick={() => setPage('fragments')}
+              >
+                <Sparkles size={20} />
+                <span>Fragments</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'explore' ? 'active' : ''}`}
+                onClick={() => setPage('explore')}
+              >
+                <Compass size={20} />
+                <span>Search &amp; Explore</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'messages' ? 'active' : ''}`}
+                onClick={() => setPage('messages')}
+              >
+                <MessageCircle size={20} />
+                <span>Messages &amp; Calls</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'notifications' ? 'active' : ''}`}
+                onClick={() => setPage('notifications')}
+              >
+                <Bell size={20} />
+                <span>Notifications</span>
+                {unreadNotifs > 0 && <span className="badge-count">{unreadNotifs}</span>}
+              </button>
+              <button
+                className={`sidebar-item ${page === 'profile' && profileId === user.id ? 'active' : ''}`}
+                onClick={() => openProfile(user.id)}
+              >
+                <User size={20} />
+                <span>My Profile</span>
+              </button>
+            </div>
+          </aside>
+        )}
+
+        <main className="main-content">
+          {page === 'feed' && <FeedPage onOpenProfile={openProfile} />}
+          {page === 'vibes' && <VibesPage onOpenProfile={openProfile} />}
+          {page === 'fragments' && (
+            <FeedPage onOpenProfile={openProfile} forcedCategory="fragment" />
+          )}
+          {page === 'explore' && (
+            <ExplorePage
+              initialQuery={searchQuery}
+              onOpenProfile={openProfile}
+              onOpenChat={openChat}
+            />
+          )}
+          {page === 'messages' && (
+            <MessagesPage
+              activeChatUser={activeChatUser}
+              setActiveChatUser={setActiveChatUser}
+              onStartCall={startCall}
+              onOpenProfile={openProfile}
+            />
+          )}
+          {page === 'notifications' && (
+            <NotificationsPage
+              notifications={notifications}
+              onMarkRead={handleMarkRead}
+              onMarkAllRead={handleMarkAllRead}
+              onOpenProfile={openProfile}
+            />
+          )}
+          {page === 'profile' && (
+            <ProfilePage
+              profileId={profileId}
+              onOpenChat={openChat}
+              onStartCall={startCall}
+              onOpenProfile={openProfile}
+            />
+          )}
+        </main>
+
+        {page !== 'messages' && (
+          <aside className="right-sidebar">
+            <div className="card contacts-card">
+              <h4>Contacts &amp; Quick Call</h4>
+              <div className="contacts-list">
+                {contacts.map((c) => {
+                  const isOnline = onlineUserIds.includes(c.id);
+                  return (
+                    <div key={c.id} className="contact-row">
+                      <div className="contact-info" onClick={() => openProfile(c.id)}>
+                        <div className="avatar-status-wrap">
+                          <img src={c.avatar} alt={c.name} className="avatar-sm" />
+                          {isOnline && <span className="online-dot" />}
+                        </div>
+                        <span>{c.name}</span>
+                      </div>
+                      <div className="contact-quick-actions">
+                        <button className="icon-btn" onClick={() => openChat(c)} title="Message">
+                          <MessageCircle size={15} />
+                        </button>
+                        <button className="icon-btn" onClick={() => startCall(c, 'audio')} title="Voice Call">
+                          <Phone size={15} />
+                        </button>
+                        <button className="icon-btn" onClick={() => startCall(c, 'video')} title="Video Call">
+                          <Video size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </aside>
+        )}
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav">
+        <button className={page === 'feed' ? 'active' : ''} onClick={() => setPage('feed')}>
+          <Home size={20} />
+          <span>Feed</span>
+        </button>
+        <button className={page === 'vibes' ? 'active' : ''} onClick={() => setPage('vibes')}>
+          <Film size={20} />
+          <span>Vibes</span>
+        </button>
+        <button className={page === 'explore' ? 'active' : ''} onClick={() => setPage('explore')}>
+          <Compass size={20} />
+          <span>Explore</span>
+        </button>
+        <button className={page === 'messages' ? 'active' : ''} onClick={() => setPage('messages')}>
+          <MessageCircle size={20} />
+          <span>Chat</span>
+        </button>
+        <button className={page === 'notifications' ? 'active' : ''} onClick={() => setPage('notifications')}>
+          <Bell size={20} />
+          <span>Alerts</span>
+          {unreadNotifs > 0 && <span className="mobile-badge">{unreadNotifs}</span>}
+        </button>
+      </nav>
+
+      <CallOverlay callState={callState} setCallState={setCallState} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <MainApp />
+    </AuthProvider>
+  );
+}
