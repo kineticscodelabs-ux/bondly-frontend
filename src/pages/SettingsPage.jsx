@@ -1,0 +1,666 @@
+import React, { useEffect, useState } from 'react';
+import { apiRequest, mediaUrl } from '../api';
+import { useAuth } from '../context/AuthContext';
+import {
+  User,
+  Bell,
+  Lock,
+  Star,
+  Ban,
+  EyeOff,
+  MessageSquare,
+  Share2,
+  Type,
+  Globe,
+  Moon,
+  ShieldCheck,
+  Search,
+  LogOut,
+  Camera,
+  Check
+} from 'lucide-react';
+
+const MENU_GROUPS = [
+  {
+    heading: 'Your account',
+    items: [
+      { id: 'security', label: 'Account & 2FA Security', icon: ShieldCheck }
+    ]
+  },
+  {
+    heading: 'How you use Bondly',
+    items: [
+      { id: 'edit-profile', label: 'Edit profile', icon: User },
+      { id: 'notifications', label: 'Notifications', icon: Bell }
+    ]
+  },
+  {
+    heading: 'Who can see your content',
+    items: [
+      { id: 'privacy', label: 'Account privacy', icon: Lock },
+      { id: 'close-friends', label: 'Close Friends', icon: Star },
+      { id: 'blocked', label: 'Blocked', icon: Ban },
+      { id: 'story-activity', label: 'Story & activity status', icon: EyeOff }
+    ]
+  },
+  {
+    heading: 'How others can interact',
+    items: [
+      { id: 'comments', label: 'Comments & hidden words', icon: MessageSquare },
+      { id: 'sharing', label: 'Sharing & tags', icon: Share2 },
+      { id: 'restricted', label: 'Restricted', icon: Type }
+    ]
+  },
+  {
+    heading: 'Your app and media',
+    items: [
+      { id: 'appearance', label: 'Language & appearance', icon: Globe }
+    ]
+  }
+];
+
+function ToggleRow({ title, description, checked, onChange }) {
+  return (
+    <div className="setting-toggle-row">
+      <div>
+        <strong>{title}</strong>
+        {description && <p className="muted">{description}</p>}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        className={`toggle-switch ${checked ? 'on' : ''}`}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="toggle-knob" />
+      </button>
+    </div>
+  );
+}
+
+export default function SettingsPage({ onThemeChange, onLogout }) {
+  const { user, setUser, socket } = useAuth();
+  const [section, setSection] = useState('edit-profile');
+  const [menuQuery, setMenuQuery] = useState('');
+  const [settings, setSettings] = useState(null);
+  const [relations, setRelations] = useState({ closeFriends: [], blocked: [], restricted: [] });
+  const [toast, setToast] = useState('');
+
+  // Edit Profile form
+  const [name, setName] = useState(user?.name || '');
+  const [website, setWebsite] = useState(user?.website || '');
+  const [bio, setBio] = useState(user?.bio || '');
+  const [gender, setGender] = useState(user?.gender || 'Prefer not to say');
+  const [location, setLocation] = useState(user?.location || '');
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // 2FA & Password
+  const [twoFaEnabled, setTwoFaEnabled] = useState(!!user?.two_fa_enabled);
+  const [twoFaChannel, setTwoFaChannel] = useState(user?.two_fa_channel || 'whatsapp');
+  const [twoFaTarget, setTwoFaTarget] = useState(
+    (user?.two_fa_channel === 'telegram' ? user?.telegram_chat_id : user?.phone) || ''
+  );
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+
+  // Hidden words & user search for relations
+  const [hiddenWords, setHiddenWords] = useState('');
+  const [peopleSearch, setPeopleSearch] = useState('');
+  const [peopleResults, setPeopleResults] = useState([]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 2200);
+  };
+
+  useEffect(() => {
+    apiRequest('/api/settings')
+      .then((d) => {
+        setSettings(d.settings);
+        setHiddenWords(d.settings?.hidden_words || '');
+        setRelations(d.relations || { closeFriends: [], blocked: [], restricted: [] });
+      })
+      .catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onSettingsUpdated = (next) => {
+      setSettings(next);
+      onThemeChange?.(next.theme);
+    };
+    socket.on('settings:updated', onSettingsUpdated);
+    return () => socket.off('settings:updated', onSettingsUpdated);
+  }, [socket]);
+
+  useEffect(() => {
+    const q = peopleSearch.trim();
+    if (!q) {
+      setPeopleResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const d = await apiRequest(`/api/users/search?q=${encodeURIComponent(q)}`);
+        setPeopleResults((d.users || []).filter((u) => u.id !== user?.id));
+      } catch {}
+    }, 220);
+    return () => clearTimeout(timer);
+  }, [peopleSearch]);
+
+  const updateSetting = async (patch) => {
+    try {
+      setSettings((prev) => ({ ...prev, ...patch }));
+      if (patch.theme) onThemeChange?.(patch.theme);
+      const data = await apiRequest('/api/settings', {
+        method: 'PUT',
+        body: JSON.stringify(patch)
+      });
+      setSettings(data.settings);
+      showToast('Saved');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const formData = new FormData();
+      formData.append('name', name);
+      formData.append('website', website);
+      formData.append('bio', bio.slice(0, 150));
+      formData.append('gender', gender);
+      formData.append('location', location);
+      if (avatarFile) formData.append('avatar', avatarFile);
+
+      const data = await apiRequest('/api/users/profile', {
+        method: 'PUT',
+        body: formData
+      });
+      setUser(data.user);
+      setAvatarFile(null);
+      showToast('Profile updated');
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleSave2FA = async (e) => {
+    e.preventDefault();
+    try {
+      const data = await apiRequest('/api/auth/messaging/2fa/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: twoFaEnabled, channel: twoFaChannel, target: twoFaTarget })
+      });
+      setUser(data.user);
+      showToast('2FA settings updated');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    try {
+      const data = await apiRequest('/api/settings/password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      showToast(data.message || 'Password updated');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleRelation = async (targetId, type, action) => {
+    try {
+      const data = await apiRequest('/api/settings/relations', {
+        method: 'POST',
+        body: JSON.stringify({ targetId, type, action })
+      });
+      setRelations(data.relations);
+      showToast('Updated');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const renderRelationSection = (type, title, desc, list) => (
+    <div className="settings-panel-body">
+      <h3>{title}</h3>
+      <p className="muted">{desc}</p>
+      <div className="settings-search-box">
+        <Search size={16} />
+        <input
+          placeholder="Search people to add..."
+          value={peopleSearch}
+          onChange={(e) => setPeopleSearch(e.target.value)}
+        />
+      </div>
+      {peopleResults.length > 0 && (
+        <div className="relation-list">
+          {peopleResults.map((u) => {
+            const exists = list.some((x) => x.id === u.id);
+            return (
+              <div key={u.id} className="relation-row">
+                <div className="relation-user">
+                  <img src={mediaUrl(u.avatar)} alt={u.name} className="avatar-sm" />
+                  <div>
+                    <strong>{u.name}</strong>
+                    <span className="muted">@{u.username}</span>
+                  </div>
+                </div>
+                <button
+                  className={exists ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                  onClick={() => handleRelation(u.id, type, exists ? 'remove' : 'add')}
+                >
+                  {exists ? 'Remove' : 'Add'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <h4 className="relation-subhead">Current List ({list.length})</h4>
+      {list.length === 0 ? (
+        <p className="muted">No users added yet.</p>
+      ) : (
+        <div className="relation-list">
+          {list.map((u) => (
+            <div key={u.id} className="relation-row">
+              <div className="relation-user">
+                <img src={mediaUrl(u.avatar)} alt={u.name} className="avatar-sm" />
+                <div>
+                  <strong>{u.name}</strong>
+                  <span className="muted">@{u.username}</span>
+                </div>
+              </div>
+              <button
+                className="btn-secondary btn-sm"
+                onClick={() => handleRelation(u.id, type, 'remove')}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="card settings-layout">
+      <aside className="settings-sidebar">
+        <div className="settings-sidebar-header">
+          <h2>Settings</h2>
+          <div className="settings-search-box">
+            <Search size={15} />
+            <input
+              placeholder="Search settings..."
+              value={menuQuery}
+              onChange={(e) => setMenuQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="settings-nav-groups">
+          {MENU_GROUPS.map((group) => {
+            const items = group.items.filter((it) =>
+              it.label.toLowerCase().includes(menuQuery.toLowerCase())
+            );
+            if (items.length === 0) return null;
+            return (
+              <div key={group.heading} className="settings-group">
+                <span className="settings-group-title">{group.heading}</span>
+                {items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.id}
+                      className={`settings-nav-item ${section === item.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setSection(item.id);
+                        setPeopleSearch('');
+                      }}
+                    >
+                      <Icon size={18} />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          <button className="settings-nav-item danger" onClick={onLogout}>
+            <LogOut size={18} />
+            <span>Log out</span>
+          </button>
+        </div>
+      </aside>
+
+      <section className="settings-content">
+        {toast && (
+          <div className="settings-toast">
+            <Check size={15} /> {toast}
+          </div>
+        )}
+
+        {section === 'edit-profile' && (
+          <form onSubmit={handleSaveProfile} className="settings-panel-body">
+            <h3>Edit profile</h3>
+            <div className="edit-profile-banner">
+              <div className="relation-user">
+                <img src={mediaUrl(user?.avatar)} alt={user?.name} className="avatar-lg" />
+                <div>
+                  <strong>{user?.username}</strong>
+                  <span className="muted">{user?.name}</span>
+                </div>
+              </div>
+              <label className="btn-primary btn-sm">
+                <Camera size={15} /> {avatarFile ? avatarFile.name : 'Change photo'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={(e) => setAvatarFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+
+            <div className="form-group">
+              <label>Full Name</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} required />
+            </div>
+
+            <div className="form-group">
+              <label>Website</label>
+              <input
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://yourwebsite.com"
+              />
+            </div>
+
+            <div className="form-group">
+              <div className="label-row">
+                <label>Bio</label>
+                <span className="muted">{bio.length} / 150</span>
+              </div>
+              <textarea
+                rows={3}
+                maxLength={150}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Tell people about yourself..."
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Gender</label>
+              <select
+                className="select-input"
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Custom">Custom</option>
+                <option value="Prefer not to say">Prefer not to say</option>
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label>Location</label>
+              <input
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="City, Country"
+              />
+            </div>
+
+            <button type="submit" className="btn-primary" disabled={savingProfile}>
+              {savingProfile ? 'Saving...' : 'Submit'}
+            </button>
+          </form>
+        )}
+
+        {section === 'notifications' && settings && (
+          <div className="settings-panel-body">
+            <h3>Notifications</h3>
+            <p className="muted">Control which real-time alerts you receive.</p>
+            <ToggleRow
+              title="Likes & Reactions"
+              description="Notify when someone reacts to your post or story"
+              checked={settings.notif_likes}
+              onChange={(v) => updateSetting({ notif_likes: v })}
+            />
+            <ToggleRow
+              title="Comments & Replies"
+              description="Notify when someone comments or replies to you"
+              checked={settings.notif_comments}
+              onChange={(v) => updateSetting({ notif_comments: v })}
+            />
+            <ToggleRow
+              title="New Followers"
+              description="Notify when someone starts following you"
+              checked={settings.notif_follows}
+              onChange={(v) => updateSetting({ notif_follows: v })}
+            />
+            <ToggleRow
+              title="Direct Messages"
+              description="Notify when you receive a new chat message"
+              checked={settings.notif_messages}
+              onChange={(v) => updateSetting({ notif_messages: v })}
+            />
+          </div>
+        )}
+
+        {section === 'privacy' && settings && (
+          <div className="settings-panel-body">
+            <h3>Account privacy</h3>
+            <ToggleRow
+              title="Private account"
+              description="Only approved followers can see your private updates."
+              checked={settings.is_private}
+              onChange={(v) => updateSetting({ is_private: v })}
+            />
+          </div>
+        )}
+
+        {section === 'close-friends' &&
+          renderRelationSection(
+            'close_friend',
+            'Close Friends',
+            'Share special moments with your inner circle.',
+            relations.closeFriends
+          )}
+
+        {section === 'blocked' &&
+          renderRelationSection(
+            'blocked',
+            'Blocked accounts',
+            'Blocked users cannot see your posts in their feed or message you.',
+            relations.blocked
+          )}
+
+        {section === 'restricted' &&
+          renderRelationSection(
+            'restricted',
+            'Restricted accounts',
+            'Limit unwanted interactions without blocking someone.',
+            relations.restricted
+          )}
+
+        {section === 'story-activity' && settings && (
+          <div className="settings-panel-body">
+            <h3>Story &amp; activity status</h3>
+            <ToggleRow
+              title="Show activity status"
+              description="Allow accounts you follow to see when you are online."
+              checked={settings.show_activity_status}
+              onChange={(v) => updateSetting({ show_activity_status: v })}
+            />
+            <ToggleRow
+              title="Allow story replies"
+              description="Let viewers send replies to your stories."
+              checked={settings.allow_story_replies}
+              onChange={(v) => updateSetting({ allow_story_replies: v })}
+            />
+          </div>
+        )}
+
+        {section === 'comments' && settings && (
+          <div className="settings-panel-body">
+            <h3>Comments &amp; hidden words</h3>
+            <div className="form-group">
+              <label>Who can comment on your posts</label>
+              <select
+                className="select-input"
+                value={settings.comment_audience}
+                onChange={(e) => updateSetting({ comment_audience: e.target.value })}
+              >
+                <option value="everyone">Everyone</option>
+                <option value="followers">People who follow you</option>
+                <option value="none">No one</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label>Hidden words (comma-separated)</label>
+              <textarea
+                rows={3}
+                value={hiddenWords}
+                onChange={(e) => setHiddenWords(e.target.value)}
+                placeholder="spam, abuse, badword"
+              />
+            </div>
+            <button
+              className="btn-primary btn-sm"
+              onClick={() => updateSetting({ hidden_words: hiddenWords })}
+            >
+              Save Hidden Words
+            </button>
+          </div>
+        )}
+
+        {section === 'sharing' && settings && (
+          <div className="settings-panel-body">
+            <h3>Sharing &amp; tags</h3>
+            <ToggleRow
+              title="Allow sharing posts"
+              description="Let others re-share your posts to their feed."
+              checked={settings.allow_sharing}
+              onChange={(v) => updateSetting({ allow_sharing: v })}
+            />
+            <ToggleRow
+              title="Allow tags & mentions"
+              description="Let people @mention you in posts and comments."
+              checked={settings.allow_tags}
+              onChange={(v) => updateSetting({ allow_tags: v })}
+            />
+          </div>
+        )}
+
+        {section === 'security' && (
+          <div className="settings-panel-body">
+            <h3>Account &amp; 2FA Security</h3>
+            <form onSubmit={handleSave2FA} className="settings-subform">
+              <div className="channel-pills">
+                <button
+                  type="button"
+                  className={twoFaChannel === 'whatsapp' ? 'active' : ''}
+                  onClick={() => setTwoFaChannel('whatsapp')}
+                >
+                  WhatsApp 2FA
+                </button>
+                <button
+                  type="button"
+                  className={twoFaChannel === 'telegram' ? 'active' : ''}
+                  onClick={() => setTwoFaChannel('telegram')}
+                >
+                  Telegram 2FA
+                </button>
+              </div>
+              <div className="form-group">
+                <label>{twoFaChannel === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
+                <input
+                  value={twoFaTarget}
+                  onChange={(e) => setTwoFaTarget(e.target.value)}
+                  placeholder={twoFaChannel === 'whatsapp' ? '+919876543210' : '123456789'}
+                />
+              </div>
+              <ToggleRow
+                title="Enable 2FA"
+                description={`Require ${twoFaChannel} OTP on password login`}
+                checked={twoFaEnabled}
+                onChange={setTwoFaEnabled}
+              />
+              <button type="submit" className="btn-primary btn-sm">
+                Save 2FA Settings
+              </button>
+            </form>
+
+            <hr className="settings-divider" />
+
+            <form onSubmit={handleChangePassword} className="settings-subform">
+              <h4>Change Password</h4>
+              <div className="form-group">
+                <label>Current Password</label>
+                <input
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>New Password</label>
+                <input
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="btn-secondary btn-sm">
+                Update Password
+              </button>
+            </form>
+          </div>
+        )}
+
+        {section === 'appearance' && settings && (
+          <div className="settings-panel-body">
+            <h3>Language &amp; appearance</h3>
+            <ToggleRow
+              title="Dark mode"
+              description="Switch Bondly between light and dark theme in real time"
+              checked={settings.theme === 'dark'}
+              onChange={(v) => updateSetting({ theme: v ? 'dark' : 'light' })}
+            />
+            <div className="form-group">
+              <label>Language</label>
+              <select
+                className="select-input"
+                value={settings.language}
+                onChange={(e) => updateSetting({ language: e.target.value })}
+              >
+                <option value="English">English</option>
+                <option value="Hindi">Hindi</option>
+                <option value="Hinglish">Hinglish</option>
+              </select>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -8,6 +8,7 @@ import ExplorePage from './pages/ExplorePage';
 import MessagesPage from './pages/MessagesPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
+import SettingsPage from './pages/SettingsPage';
 import CallOverlay from './components/CallOverlay';
 import {
   Home,
@@ -20,7 +21,8 @@ import {
   Search,
   LogOut,
   Phone,
-  Video
+  Video,
+  Menu
 } from 'lucide-react';
 
 function MainApp() {
@@ -46,6 +48,14 @@ function MainApp() {
     apiRequest('/api/users/suggestions')
       .then((d) => setContacts(d.users || []))
       .catch(console.error);
+
+    apiRequest('/api/settings')
+      .then((d) => {
+        if (d.settings?.theme) {
+          document.documentElement.setAttribute('data-theme', d.settings.theme);
+        }
+      })
+      .catch(() => {});
   }, [user?.id]);
 
   useEffect(() => {
@@ -198,14 +208,21 @@ function MainApp() {
             <img src={user.avatar} alt={user.name} className="avatar-xs" />
             <span>{user.name.split(' ')[0]}</span>
           </button>
+          <button
+            className={`icon-btn ${page === 'settings' ? 'active-icon-btn' : ''}`}
+            onClick={() => setPage('settings')}
+            title="Menu & Settings"
+          >
+            <Menu size={20} />
+          </button>
           <button className="icon-btn" onClick={logout} title="Log Out">
             <LogOut size={18} />
           </button>
         </div>
       </header>
 
-      <div className={`app-body ${page === 'messages' ? 'full-width' : ''}`}>
-        {page !== 'messages' && (
+      <div className={`app-body ${page === 'messages' || page === 'settings' ? 'full-width' : ''}`}>
+        {page !== 'messages' && page !== 'settings' && (
           <aside className="left-sidebar">
             <div className="sidebar-menu">
               <button className="sidebar-item" onClick={() => openProfile(user.id)}>
@@ -262,6 +279,13 @@ function MainApp() {
                 <User size={20} />
                 <span>My Profile</span>
               </button>
+              <button
+                className={`sidebar-item ${page === 'settings' ? 'active' : ''}`}
+                onClick={() => setPage('settings')}
+              >
+                <Menu size={20} />
+                <span>More &amp; Settings</span>
+              </button>
             </div>
           </aside>
         )}
@@ -303,9 +327,15 @@ function MainApp() {
               onOpenProfile={openProfile}
             />
           )}
+          {page === 'settings' && (
+            <SettingsPage
+              onThemeChange={(theme) => document.documentElement.setAttribute('data-theme', theme)}
+              onLogout={logout}
+            />
+          )}
         </main>
 
-        {page !== 'messages' && (
+        {page !== 'messages' && page !== 'settings' && (
           <aside className="right-sidebar">
             <div className="card contacts-card">
               <h4>Contacts &amp; Quick Call</h4>
@@ -363,6 +393,10 @@ function MainApp() {
           <Bell size={20} />
           <span>Alerts</span>
           {unreadNotifs > 0 && <span className="mobile-badge">{unreadNotifs}</span>}
+        </button>
+        <button className={page === 'settings' ? 'active' : ''} onClick={() => setPage('settings')}>
+          <Menu size={20} />
+          <span>Menu</span>
         </button>
       </nav>
 
