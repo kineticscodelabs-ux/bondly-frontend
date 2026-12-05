@@ -188,7 +188,12 @@ export default function AuthPage() {
               <button
                 type="button"
                 className={`auth-tab ${mode === 'signup' ? 'active' : ''}`}
-                onClick={() => { setMode('signup'); setOtpSent(false); resetMessages(); }}
+                onClick={() => {
+                  setMode('signup');
+                  if (authMethod === 'password') setAuthMethod('whatsapp');
+                  setOtpSent(false);
+                  resetMessages();
+                }}
               >
                 Create Account
               </button>
@@ -197,13 +202,15 @@ export default function AuthPage() {
 
           {(mode === 'login' || mode === 'signup') && (
             <div className="channel-pills">
-              <button
-                type="button"
-                className={authMethod === 'password' ? 'active' : ''}
-                onClick={() => { setAuthMethod('password'); setOtpSent(false); resetMessages(); }}
-              >
-                Email / Pass
-              </button>
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  className={authMethod === 'password' ? 'active' : ''}
+                  onClick={() => { setAuthMethod('password'); setOtpSent(false); resetMessages(); }}
+                >
+                  Username / Pass
+                </button>
+              )}
               <button
                 type="button"
                 className={authMethod === 'whatsapp' ? 'active' : ''}
