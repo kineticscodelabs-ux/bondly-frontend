@@ -149,6 +149,9 @@ export default function CallOverlay({ callState, setCallState }) {
     }
     const pc = new RTCPeerConnection(iceConfigRef.current);
     pcRef.current = pc;
+    remoteStreamRef.current = new MediaStream();
+    attachRemoteMedia();
+    let iceRestarted = false;
 
     pc.onicecandidate = (e) => {
       if (e.candidate && socket) {
@@ -157,17 +160,32 @@ export default function CallOverlay({ callState, setCallState }) {
     };
 
     pc.oniceconnectionstatechange = () => {
-      if (pc.iceConnectionState === 'failed') {
-        setMediaWarning('Connection failed on mobile NAT — configure TURN server credentials for cellular relay.');
+      if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+        setMediaWarning('');
+      } else if (pc.iceConnectionState === 'failed') {
+        if (!iceRestarted) {
+          iceRestarted = true;
+          pc.restartIce?.();
+          setMediaWarning('Reconnecting mobile network...');
+        } else {
+          setMediaWarning('Connection failed on mobile NAT — check network or TURN server.');
+        }
       }
     };
 
     pc.ontrack = (e) => {
-      if (e.streams && e.streams[0]) {
-        remoteStreamRef.current = e.streams[0];
-      } else {
-        if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+      if (!remoteStreamRef.current) {
+        remoteStreamRef.current = new MediaStream();
+      }
+      if (e.track && !remoteStreamRef.current.getTracks().some((t) => t.id === e.track.id)) {
         remoteStreamRef.current.addTrack(e.track);
+      }
+      if (e.streams && e.streams[0]) {
+        for (const t of e.streams[0].getTracks()) {
+          if (!remoteStreamRef.current.getTracks().some((x) => x.id === t.id)) {
+            remoteStreamRef.current.addTrack(t);
+          }
+        }
       }
       attachRemoteMedia();
     };
@@ -313,7 +331,12 @@ export default function CallOverlay({ callState, setCallState }) {
   if (!callState) return null;
 
   const acceptIncoming = async () => {
-    remoteAudioRef.current?.play?.().catch(() => {});
+    if (remoteAudioRef.current) {
+      if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+      remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      remoteAudioRef.current.muted = !speakerOn;
+      remoteAudioRef.current.play?.().catch(() => {});
+    }
     await ensureIceServers();
     const pc = createPeerConnection(callState.peer.id);
     const stream = await getMediaStream(callState.callType);
