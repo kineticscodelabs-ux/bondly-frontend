@@ -97,8 +97,10 @@ export default function AuthPage() {
   const [showPass, setShowPass] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
 
-  const [channel, setChannel] = useState('whatsapp');
+  const [channel, setChannel] = useState('telegram');
   const [target, setTarget] = useState('');
+  const [recoveryAccounts, setRecoveryAccounts] = useState([]);
+  const [selectedRecoveryUserId, setSelectedRecoveryUserId] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [newPassword, setNewPassword] = useState('');
@@ -127,20 +129,68 @@ export default function AuthPage() {
     setInfo('');
   };
 
+  const handleRecoveryLookup = async () => {
+    resetMessages();
+    if (!target.trim()) {
+      setError('Enter your username, phone number, or Telegram Chat ID');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const data = await apiRequest('/api/auth/messaging/recovery/lookup', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: target.trim() })
+      });
+      const list = Array.isArray(data.accounts) ? data.accounts : [];
+      setRecoveryAccounts(list);
+      setOtpSent(false);
+      if (list.length === 1) {
+        setSelectedRecoveryUserId(list[0].id);
+        setChannel(list[0].hasTelegram ? 'telegram' : 'whatsapp');
+        setInfo(`Account found: @${list[0].username}`);
+      } else {
+        setSelectedRecoveryUserId('');
+        setInfo(`${list.length} accounts found. Select which account you want to reset.`);
+      }
+    } catch (err) {
+      setRecoveryAccounts([]);
+      setSelectedRecoveryUserId('');
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSendOtp = async (purpose) => {
     resetMessages();
     const activeChannel = mode === 'recovery' ? channel : authMethod;
+    if (purpose === 'recovery') {
+      if (!selectedRecoveryUserId) {
+        setError('Find and select the account to reset first.');
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const data = await apiRequest('/api/auth/messaging/recovery/request', {
+          method: 'POST',
+          body: JSON.stringify({ userId: selectedRecoveryUserId, channel: activeChannel })
+        });
+        setOtpSent(true);
+        setInfo(data.message || `Recovery OTP sent via ${activeChannel}!`);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     if (!target.trim()) {
       setError(`Enter your ${activeChannel === 'whatsapp' ? 'WhatsApp number' : 'Telegram Chat ID'}`);
       return;
     }
     setSubmitting(true);
     try {
-      const endpoint =
-        purpose === 'recovery'
-          ? '/api/auth/messaging/recovery/request'
-          : '/api/auth/messaging/otp/send';
-      const data = await apiRequest(endpoint, {
+      const data = await apiRequest('/api/auth/messaging/otp/send', {
         method: 'POST',
         body: JSON.stringify({ channel: activeChannel, target, purpose })
       });
@@ -176,11 +226,13 @@ export default function AuthPage() {
       if (mode === 'recovery') {
         const data = await apiRequest('/api/auth/messaging/recovery/reset', {
           method: 'POST',
-          body: JSON.stringify({ channel, target, code: otpCode, newPassword })
+          body: JSON.stringify({ userId: selectedRecoveryUserId, channel, target, code: otpCode, newPassword })
         });
         setMode('login');
         setAuthMethod('password');
         setOtpSent(false);
+        setRecoveryAccounts([]);
+        setSelectedRecoveryUserId('');
         setOtpCode('');
         setNewPassword('');
         setInfo(data.message || 'Password reset successful! Please sign in.');
@@ -452,43 +504,98 @@ export default function AuthPage() {
 
               {mode === 'recovery' && (
                 <>
-                  <div className="channel-pills">
-                    <button
-                      type="button"
-                      className={channel === 'whatsapp' ? 'active' : ''}
-                      onClick={() => { setChannel('whatsapp'); setOtpSent(false); }}
-                    >
-                      WhatsApp
-                    </button>
-                    <button
-                      type="button"
-                      className={channel === 'telegram' ? 'active' : ''}
-                      onClick={() => { setChannel('telegram'); setOtpSent(false); }}
-                    >
-                      Telegram
-                    </button>
-                  </div>
-
                   <div className="form-group">
-                    <label>{channel === 'whatsapp' ? 'WhatsApp Number' : 'Telegram Chat ID'}</label>
+                    <label>Username (Priority), Phone Number, or Telegram ID</label>
                     <div className="otp-input-row">
                       <input
                         type="text"
-                        placeholder={channel === 'whatsapp' ? '+919876543210' : '123456789'}
+                        placeholder="@username or +919876543210 or Telegram ID"
                         value={target}
-                        onChange={(e) => setTarget(e.target.value)}
+                        onChange={(e) => {
+                          setTarget(e.target.value);
+                          setRecoveryAccounts([]);
+                          setSelectedRecoveryUserId('');
+                          setOtpSent(false);
+                        }}
                         required
                       />
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
-                        onClick={() => handleSendOtp('recovery')}
+                        onClick={handleRecoveryLookup}
                         disabled={submitting}
                       >
-                        <Send size={14} /> Send OTP
+                        Find
                       </button>
                     </div>
                   </div>
+
+                  {recoveryAccounts.length > 0 && (
+                    <div className="form-group">
+                      <label>Select Account to Reset</label>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        {recoveryAccounts.map((acc) => (
+                          <button
+                            key={acc.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecoveryUserId(acc.id);
+                              setChannel(acc.hasTelegram ? 'telegram' : 'whatsapp');
+                              setOtpSent(false);
+                            }}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '8px 10px',
+                              borderRadius: '10px',
+                              border: selectedRecoveryUserId === acc.id ? '1.5px solid #2563eb' : '1px solid var(--border)',
+                              background: selectedRecoveryUserId === acc.id ? 'rgba(37,99,235,0.12)' : 'transparent',
+                              color: 'inherit',
+                              cursor: 'pointer',
+                              textAlign: 'left'
+                            }}
+                          >
+                            <span>
+                              <strong>@{acc.username}</strong> ({acc.name})
+                            </span>
+                            <span style={{ fontSize: '0.75rem', opacity: 0.75 }}>
+                              {acc.hasTelegram ? 'Telegram' : ''}{acc.hasTelegram && acc.hasWhatsapp ? ' / ' : ''}{acc.hasWhatsapp ? 'WhatsApp' : ''}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedRecoveryUserId && (
+                    <>
+                      <div className="channel-pills">
+                        <button
+                          type="button"
+                          className={channel === 'telegram' ? 'active' : ''}
+                          onClick={() => { setChannel('telegram'); setOtpSent(false); }}
+                        >
+                          Telegram (Primary)
+                        </button>
+                        <button
+                          type="button"
+                          className={channel === 'whatsapp' ? 'active' : ''}
+                          onClick={() => { setChannel('whatsapp'); setOtpSent(false); }}
+                        >
+                          WhatsApp
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-secondary btn-full"
+                        onClick={() => handleSendOtp('recovery')}
+                        disabled={submitting}
+                      >
+                        <Send size={14} /> Send Recovery OTP via {channel === 'telegram' ? 'Telegram' : 'WhatsApp'}
+                      </button>
+                    </>
+                  )}
 
                   {otpSent && (
                     <>
