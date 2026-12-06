@@ -1,16 +1,27 @@
 {
+  "id": "/",
   "name": "Bondly — Kinetic Code Labs",
   "short_name": "Bondly",
   "description": "Real People, Real Connections. Social platform by Kinetic Code Labs.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#0b0f17",
   "theme_color": "#2563eb",
+  "categories": ["social", "communication"],
   "icons": [
     {
       "src": "/icon.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
