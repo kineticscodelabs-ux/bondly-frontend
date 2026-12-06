@@ -3,6 +3,7 @@ import { apiRequest, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import CreatePost from '../components/CreatePost';
+import AvatarCoverStudioModal from '../components/AvatarCoverStudioModal';
 import { MapPin, Edit3, UserPlus, UserCheck, MessageCircle, Phone, Video, Camera, X, ShieldCheck, Pin, ArrowUp, ArrowDown } from 'lucide-react';
 
 export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpenProfile }) {
@@ -35,6 +36,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   const [followModal, setFollowModal] = useState(null);
   const [followListLoading, setFollowListLoading] = useState(false);
   const [suggestions, setSuggestions] = useState([]);
+  const [studioMode, setStudioMode] = useState(null); // null | 'avatar' | 'cover'
 
   const loadProfile = async () => {
     setLoading(true);
@@ -208,17 +210,35 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   return (
     <div className="profile-page">
       <div className="card profile-header-card">
-        <div className="profile-cover-wrap">
+        <div className="profile-cover-wrap" style={{ position: 'relative' }}>
           <img
             src={mediaUrl(profile.cover) || 'https://images.unsplash.com/photo-1557683316-973673baf926?w=1200&q=80'}
             alt="Cover"
             className="profile-cover"
           />
+          {isOwnProfile && (
+            <button
+              type="button"
+              className="profile-cover-edit-btn"
+              onClick={() => setStudioMode('cover')}
+            >
+              <Camera size={14} /> Edit Cover
+            </button>
+          )}
         </div>
 
         <div className="profile-info-bar">
-          <div className="profile-avatar-wrap">
+          <div
+            className={`profile-avatar-wrap ${isOwnProfile ? 'clickable' : ''}`}
+            onClick={() => isOwnProfile && setStudioMode('avatar')}
+            title={isOwnProfile ? 'Open Avatar Studio (Presets, Custom Builder, Crop)' : undefined}
+          >
             <img src={mediaUrl(profile.avatar)} alt={profile.name} className="profile-avatar" />
+            {isOwnProfile && (
+              <span className="profile-avatar-cam-badge">
+                <Camera size={14} />
+              </span>
+            )}
           </div>
 
           <div className="profile-details">
@@ -231,6 +251,9 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
               <div className="profile-actions">
                 {isOwnProfile ? (
                   <>
+                    <button className="btn-primary btn-sm" onClick={() => setStudioMode('avatar')}>
+                      <Camera size={15} /> Avatar Studio
+                    </button>
                     <button className="btn-secondary" onClick={openEditModal}>
                       <Edit3 size={16} /> Edit Profile
                     </button>
@@ -529,6 +552,17 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
             </div>
           </div>
         </div>
+      )}
+      {studioMode && (
+        <AvatarCoverStudioModal
+          initialMode={studioMode}
+          currentUser={profile}
+          onClose={() => setStudioMode(null)}
+          onSaved={(updatedUser) => {
+            setProfile((prev) => ({ ...prev, ...updatedUser }));
+            if (isOwnProfile) setCurrentUser(updatedUser);
+          }}
+        />
       )}
     </div>
   );
