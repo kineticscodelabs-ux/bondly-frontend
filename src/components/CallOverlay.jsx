@@ -132,7 +132,8 @@ export default function CallOverlay({ callState, setCallState }) {
     const rs = remoteStreamRef.current;
     if (!rs) return;
     if (remoteAudioRef.current) {
-      remoteAudioRef.current.srcObject = rs;
+      const audioTracks = rs.getAudioTracks();
+      remoteAudioRef.current.srcObject = audioTracks.length > 0 ? new MediaStream(audioTracks) : rs;
       remoteAudioRef.current.muted = !speakerOn;
       remoteAudioRef.current.play?.().catch(() => {});
     }
@@ -194,28 +195,32 @@ export default function CallOverlay({ callState, setCallState }) {
   };
 
   const initiateOffer = async (peerId, callType) => {
-    await ensureIceServers();
-    const pc = createPeerConnection(peerId);
-    const stream = localStreamRef.current || (await getMediaStream(callType));
+    try {
+      await ensureIceServers();
+      const pc = createPeerConnection(peerId);
+      const stream = localStreamRef.current || (await getMediaStream(callType));
 
-    if (stream) {
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-    } else {
-      pc.addTransceiver('audio', { direction: 'recvonly' });
-      if (callType === 'video') {
-        pc.addTransceiver('video', { direction: 'recvonly' });
+      if (stream) {
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      } else {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        if (callType === 'video') {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+        }
       }
+
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      socket?.emit('call:offer', {
+        to: peerId,
+        offer,
+        callType,
+        caller: { id: user.id, name: user.name, avatar: user.avatar }
+      });
+    } catch (err) {
+      setMediaWarning(err?.message || 'Could not start call');
     }
-
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-
-    socket?.emit('call:offer', {
-      to: peerId,
-      offer,
-      callType,
-      caller: { id: user.id, name: user.name, avatar: user.avatar }
-    });
   };
 
   // Outgoing call initiation
@@ -245,12 +250,18 @@ export default function CallOverlay({ callState, setCallState }) {
 
     const onAnswered = async ({ answer }) => {
       if (!pcRef.current) return;
-      await pcRef.current.setRemoteDescription(new RTCSessionDescription(answer));
-      for (const c of pendingCandidates.current) {
-        await pcRef.current.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      try {
+        if (pcRef.current.signalingState === 'have-local-offer') {
+          await pcRef.current.setRemoteDescription(new RTCSessionDescription(answer));
+        }
+        for (const c of pendingCandidates.current) {
+          await pcRef.current.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+        }
+        pendingCandidates.current = [];
+        setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
+      } catch (err) {
+        setMediaWarning(err?.message || 'Failed to connect call');
       }
-      pendingCandidates.current = [];
-      setCallState((prev) => (prev ? { ...prev, status: 'connected' } : null));
     };
 
     const onIceCandidate = async ({ candidate }) => {
@@ -331,39 +342,43 @@ export default function CallOverlay({ callState, setCallState }) {
   if (!callState) return null;
 
   const acceptIncoming = async () => {
-    if (remoteAudioRef.current) {
-      if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
-      remoteAudioRef.current.srcObject = remoteStreamRef.current;
-      remoteAudioRef.current.muted = !speakerOn;
-      remoteAudioRef.current.play?.().catch(() => {});
-    }
-    await ensureIceServers();
-    const pc = createPeerConnection(callState.peer.id);
-    const stream = await getMediaStream(callState.callType);
-    if (stream) {
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-    } else {
-      pc.addTransceiver('audio', { direction: 'recvonly' });
-      if (callState.callType === 'video') {
-        pc.addTransceiver('video', { direction: 'recvonly' });
+    try {
+      if (remoteAudioRef.current) {
+        if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+        remoteAudioRef.current.muted = !speakerOn;
+        remoteAudioRef.current.play?.().catch(() => {});
       }
-    }
-
-    if (callState.offer) {
-      await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
-      for (const c of pendingCandidates.current) {
-        await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      await ensureIceServers();
+      const pc = createPeerConnection(callState.peer.id);
+      const stream = await getMediaStream(callState.callType);
+      if (stream) {
+        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      } else {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        if (callState.callType === 'video') {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+        }
       }
-      pendingCandidates.current = [];
 
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('call:answer', { to: callState.peer.id, answer });
-      setCallState((prev) => ({ ...prev, status: 'connected', autoAccept: false }));
-    } else {
-      // Invited to call without offer yet — notify host we're ready
-      socket.emit('call:rejoin', { to: callState.peer.id, callType: callState.callType });
-      setCallState((prev) => ({ ...prev, status: 'reconnecting' }));
+      if (callState.offer) {
+        await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
+        for (const c of pendingCandidates.current) {
+          await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+        }
+        pendingCandidates.current = [];
+
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket.emit('call:answer', { to: callState.peer.id, answer });
+        setCallState((prev) => ({ ...prev, status: 'connected', autoAccept: false }));
+      } else {
+        // Invited to call without offer yet — notify host we're ready
+        socket.emit('call:rejoin', { to: callState.peer.id, callType: callState.callType });
+        setCallState((prev) => ({ ...prev, status: 'reconnecting' }));
+      }
+    } catch (err) {
+      setMediaWarning(err?.message || 'Failed to accept call');
     }
   };
 
