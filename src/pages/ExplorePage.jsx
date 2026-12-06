@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import PostCard from '../components/PostCard';
-import { Search, Compass, UserPlus, UserCheck, MessageCircle } from 'lucide-react';
+import { Search, Compass, UserPlus, UserCheck, MessageCircle, MapPin, HeartHandshake, BadgeCheck } from 'lucide-react';
 
 export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenChat }) {
   const [query, setQuery] = useState(initialQuery);
@@ -10,6 +10,12 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
   const [searchUsers, setSearchUsers] = useState([]);
   const [searchPosts, setSearchPosts] = useState([]);
   const [searching, setSearching] = useState(false);
+
+  // Phase 2B: Nearby Radar & Inner Circle Bond Scores
+  const [radarCity, setRadarCity] = useState('');
+  const [radarOptIn, setRadarOptIn] = useState(false);
+  const [radarUsers, setRadarUsers] = useState([]);
+  const [bonds, setBonds] = useState([]);
 
   useEffect(() => {
     setQuery(initialQuery);
@@ -22,7 +28,30 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
     apiRequest('/api/posts/explore')
       .then((d) => setExplorePosts(d.posts || []))
       .catch(console.error);
+    apiRequest('/api/phase2/radar')
+      .then((d) => {
+        setRadarOptIn(!!d.optIn);
+        setRadarCity(d.city || '');
+        setRadarUsers(d.users || []);
+      })
+      .catch(() => {});
+    apiRequest('/api/phase2/bond-scores')
+      .then((d) => setBonds((d.bonds || []).slice(0, 6)))
+      .catch(() => {});
   }, []);
+
+  const handleSaveRadar = async (e) => {
+    e.preventDefault();
+    try {
+      await apiRequest('/api/phase2/radar', {
+        method: 'POST',
+        body: JSON.stringify({ optIn: true, city: radarCity })
+      });
+      setRadarOptIn(true);
+      const d = await apiRequest(`/api/phase2/radar?city=${encodeURIComponent(radarCity)}`);
+      setRadarUsers(d.users || []);
+    } catch {}
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -104,10 +133,64 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
           </div>
         </>
       ) : (
-        <div className="card">
-          <h3 className="section-title">
-            <Compass size={18} /> Discover People
-          </h3>
+        <>
+          <div className="card">
+            <h3 className="section-title">
+              <MapPin size={18} /> Nearby Radar (Opt-In City Discovery)
+            </h3>
+            <form onSubmit={handleSaveRadar} className="radar-form">
+              <input
+                placeholder="Enter your city / area (e.g. Mumbai)"
+                value={radarCity}
+                onChange={(e) => setRadarCity(e.target.value)}
+              />
+              <button type="submit" className="btn-primary btn-sm">
+                {radarOptIn ? 'Update Area' : 'Opt-In & Scan'}
+              </button>
+            </form>
+            {radarUsers.length > 0 && (
+              <div className="people-grid" style={{ marginTop: '12px' }}>
+                {radarUsers.map((u) => (
+                  <div key={u.id} className="person-card">
+                    <img src={u.avatar} alt={u.name} className="avatar-md clickable" onClick={() => onOpenProfile(u.id)} />
+                    <strong className="clickable" onClick={() => onOpenProfile(u.id)}>
+                      {u.name} {u.verified_human && <BadgeCheck size={14} className="verified-human-icon" />}
+                    </strong>
+                    <span className="muted">{u.city || 'Nearby'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {bonds.length > 0 && (
+            <div className="card">
+              <h3 className="section-title">
+                <HeartHandshake size={18} /> Inner Circle — Bond Scores
+              </h3>
+              <div className="relation-list">
+                {bonds.map((b) => (
+                  <div key={b.user.id} className="relation-row">
+                    <div className="relation-user clickable" onClick={() => onOpenProfile(b.user.id)}>
+                      <img src={b.user.avatar} alt={b.user.name} className="avatar-sm" />
+                      <div>
+                        <strong>{b.user.name}</strong>
+                        <span className="muted">{b.interactions} interactions</span>
+                      </div>
+                    </div>
+                    <span className="bond-score-pill">
+                      {b.level} ({b.score} pts)
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="card">
+            <h3 className="section-title">
+              <Compass size={18} /> Discover People
+            </h3>
           <div className="people-grid">
             {suggestions.map((u) => (
               <div key={u.id} className="person-card">
@@ -131,7 +214,8 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
               </div>
             ))}
           </div>
-        </div>
+          </div>
+        </>
       )}
 
       <h3 className="feed-section-heading">

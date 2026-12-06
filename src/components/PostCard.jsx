@@ -11,7 +11,8 @@ import {
   Send,
   CornerDownRight,
   Copy,
-  Check
+  Check,
+  BadgeCheck
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -162,7 +163,15 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         <div className="post-author" onClick={() => onOpenProfile?.(post.author?.id)}>
           <img src={post.author?.avatar} alt={post.author?.name} className="avatar-md" />
           <div>
-            <h4>{post.author?.name}</h4>
+            <h4>
+              {post.author?.name}
+              {!!post.author?.verified_human && (
+                <BadgeCheck size={15} className="verified-human-icon" title="Verified Human" />
+              )}
+              {post.collabAuthor && (
+                <span className="collab-badge"> × {post.collabAuthor.name}</span>
+              )}
+            </h4>
             <span className="post-time">
               @{post.author?.username} · {formatTimeAgo(post.created_at)}
               {post.updated_at > post.created_at + 1000 ? ' (edited)' : ''}
@@ -195,6 +204,13 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           </div>
         )}
       </div>
+
+      {post.ama_question && (
+        <div className="ama-card-box">
+          <span className="ama-pill">AMA / Q&amp;A</span>
+          <strong>{post.ama_question}</strong>
+        </div>
+      )}
 
       {editing ? (
         <div className="edit-post-box">

@@ -19,7 +19,10 @@ import {
   Search,
   LogOut,
   Camera,
-  Check
+  Check,
+  BadgeCheck,
+  Ticket,
+  Copy
 } from 'lucide-react';
 
 const MENU_GROUPS = [
@@ -106,6 +109,50 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   );
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+
+  // Phase 2B: Verified Human & Golden Passes
+  const [goldenPasses, setGoldenPasses] = useState([]);
+  const [redeemCode, setRedeemCode] = useState('');
+  const [verifyingHuman, setVerifyingHuman] = useState(false);
+
+  useEffect(() => {
+    if (section === 'security') {
+      apiRequest('/api/phase2/golden-passes')
+        .then((d) => setGoldenPasses(d.passes || []))
+        .catch(() => {});
+    }
+  }, [section]);
+
+  const handleVerifyHuman = async () => {
+    setVerifyingHuman(true);
+    try {
+      const data = await apiRequest('/api/phase2/verify-human', {
+        method: 'POST',
+        body: JSON.stringify({ challenge: 'live-human-check' })
+      });
+      setUser(data.user);
+      showToast('Verified Human badge activated!');
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setVerifyingHuman(false);
+    }
+  };
+
+  const handleRedeemPass = async (e) => {
+    e.preventDefault();
+    if (!redeemCode.trim()) return;
+    try {
+      const d = await apiRequest('/api/phase2/golden-passes/redeem', {
+        method: 'POST',
+        body: JSON.stringify({ code: redeemCode.trim() })
+      });
+      setRedeemCode('');
+      showToast(d.message || 'Golden Pass redeemed!');
+    } catch (err) {
+      alert(err.message);
+    }
+  };
 
   // Hidden words & user search for relations
   const [hiddenWords, setHiddenWords] = useState('');
@@ -440,6 +487,12 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
             <h3>Notifications</h3>
             <p className="muted">Control which real-time alerts you receive.</p>
             <ToggleRow
+              title="Quiet Mode (Focus Hours)"
+              description="Pause notifications and show Focus Mode status"
+              checked={!!settings.quiet_mode}
+              onChange={(v) => updateSetting({ quiet_mode: v })}
+            />
+            <ToggleRow
               title="Likes & Reactions"
               description="Notify when someone reacts to your post or story"
               checked={settings.notif_likes}
@@ -574,6 +627,63 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
         {section === 'security' && (
           <div className="settings-panel-body">
             <h3>Account &amp; 2FA Security</h3>
+
+            <div className="baileys-card">
+              <div className="baileys-header">
+                <div>
+                  <strong>
+                    Anti-Catfish — Verified Human{' '}
+                    {user?.verified_human && <BadgeCheck size={16} className="verified-human-icon" />}
+                  </strong>
+                  <p className="muted">
+                    {user?.verified_human
+                      ? 'Your profile has the Verified Human badge.'
+                      : 'Complete live human verification to earn the Verified Human badge.'}
+                  </p>
+                </div>
+                {!user?.verified_human && (
+                  <button
+                    type="button"
+                    className="btn-primary btn-sm"
+                    onClick={handleVerifyHuman}
+                    disabled={verifyingHuman}
+                  >
+                    {verifyingHuman ? 'Verifying...' : 'Verify Human'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="baileys-card">
+              <strong><Ticket size={15} /> Invite-Only Golden Passes</strong>
+              <p className="muted">Share a Golden Pass so real friends join your Inner Circle directly.</p>
+              <div className="golden-pass-grid">
+                {goldenPasses.map((gp) => (
+                  <button
+                    key={gp.code}
+                    type="button"
+                    className={`golden-pass-chip ${gp.used_by ? 'used' : ''}`}
+                    disabled={!!gp.used_by}
+                    onClick={() => {
+                      navigator.clipboard?.writeText(gp.code);
+                      showToast(`Copied ${gp.code}`);
+                    }}
+                  >
+                    <span>{gp.code}</span>
+                    {!gp.used_by ? <Copy size={12} /> : <span>Used</span>}
+                  </button>
+                ))}
+              </div>
+              <form onSubmit={handleRedeemPass} className="otp-input-row">
+                <input
+                  placeholder="Have a Golden Pass? Enter code (e.g. BOND-XXXXXX)"
+                  value={redeemCode}
+                  onChange={(e) => setRedeemCode(e.target.value)}
+                />
+                <button type="submit" className="btn-secondary btn-sm">Redeem</button>
+              </form>
+            </div>
+
             <form onSubmit={handleSave2FA} className="settings-subform">
               <div className="channel-pills">
                 <button
@@ -675,6 +785,52 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                 <option value="Hindi">Hindi</option>
                 <option value="Hinglish">Hinglish</option>
               </select>
+            </div>
+
+            <hr className="settings-divider" />
+            <h4>Custom Feed Algorithm (User-Controlled)</h4>
+            <p className="muted">Use &quot;Custom Mix&quot; in Home Feed to sort by your weights.</p>
+            <div className="slider-row">
+              <label>Close Friends Weight: {settings.feed_weights?.closeFriends ?? 50}%</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={settings.feed_weights?.closeFriends ?? 50}
+                onChange={(e) =>
+                  updateSetting({
+                    feed_weights: { ...(settings.feed_weights || {}), closeFriends: Number(e.target.value) }
+                  })
+                }
+              />
+            </div>
+            <div className="slider-row">
+              <label>Following Weight: {settings.feed_weights?.following ?? 30}%</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={settings.feed_weights?.following ?? 30}
+                onChange={(e) =>
+                  updateSetting({
+                    feed_weights: { ...(settings.feed_weights || {}), following: Number(e.target.value) }
+                  })
+                }
+              />
+            </div>
+            <div className="slider-row">
+              <label>Explore Weight: {settings.feed_weights?.explore ?? 20}%</label>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={settings.feed_weights?.explore ?? 20}
+                onChange={(e) =>
+                  updateSetting({
+                    feed_weights: { ...(settings.feed_weights || {}), explore: Number(e.target.value) }
+                  })
+                }
+              />
             </div>
           </div>
         )}

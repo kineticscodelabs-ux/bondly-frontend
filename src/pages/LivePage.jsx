@@ -1,11 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Radio, Users, Send, Heart, X } from 'lucide-react';
+import { Radio, Users, Send, Heart, X, Tv } from 'lucide-react';
 
 export default function LivePage() {
   const { user, socket } = useAuth();
+  const [modeTab, setModeTab] = useState('live'); // 'live' | 'covibe'
   const [streams, setStreams] = useState([]);
+
+  // Co-Vibe Watch Together state
+  const [coRoomId, setCoRoomId] = useState('bondly-room-1');
+  const [coVideoUrl, setCoVideoUrl] = useState('https://www.w3schools.com/html/mov_bbb.mp4');
+  const [coJoined, setCoJoined] = useState(false);
+  const coVideoRef = useRef(null);
   const [activeStream, setActiveStream] = useState(null);
   const [viewerCount, setViewerCount] = useState(1);
   const [comments, setComments] = useState([]);
@@ -55,18 +62,31 @@ export default function LivePage() {
         setFloatingEmojis((prev) => prev.filter((x) => x.id !== r.id));
       }, 2000);
     };
+    const onCoVibeSync = ({ videoUrl, currentTime, playing }) => {
+      if (videoUrl) setCoVideoUrl(videoUrl);
+      const vid = coVideoRef.current;
+      if (vid) {
+        if (Math.abs(vid.currentTime - (currentTime || 0)) > 1.2) {
+          vid.currentTime = currentTime || 0;
+        }
+        if (playing) vid.play().catch(() => {});
+        else vid.pause();
+      }
+    };
 
     socket.on('live:started', onStarted);
     socket.on('live:ended', onEnded);
     socket.on('live:viewers', onViewers);
     socket.on('live:comment', onComment);
     socket.on('live:reaction', onReaction);
+    socket.on('covibe:sync', onCoVibeSync);
     return () => {
       socket.off('live:started', onStarted);
       socket.off('live:ended', onEnded);
       socket.off('live:viewers', onViewers);
       socket.off('live:comment', onComment);
       socket.off('live:reaction', onReaction);
+      socket.off('covibe:sync', onCoVibeSync);
     };
   }, [socket, activeStream?.id]);
 
@@ -133,9 +153,73 @@ export default function LivePage() {
     setCommentText('');
   };
 
+  const joinCoVibe = () => {
+    if (!coRoomId.trim()) return;
+    socket?.emit('covibe:join', { roomId: coRoomId.trim() });
+    setCoJoined(true);
+  };
+
+  const emitCoVibeSync = (playing) => {
+    if (!coJoined) return;
+    socket?.emit('covibe:sync', {
+      roomId: coRoomId.trim(),
+      videoUrl: coVideoUrl,
+      currentTime: coVideoRef.current?.currentTime || 0,
+      playing
+    });
+  };
+
   return (
     <div className="live-page">
-      {!activeStream ? (
+      <div className="card feed-filter-bar" style={{ marginBottom: '14px' }}>
+        <div className="filter-tabs">
+          <button
+            className={`filter-tab ${modeTab === 'live' ? 'active' : ''}`}
+            onClick={() => setModeTab('live')}
+          >
+            <Radio size={14} /> Bondly Live
+          </button>
+          <button
+            className={`filter-tab ${modeTab === 'covibe' ? 'active' : ''}`}
+            onClick={() => setModeTab('covibe')}
+          >
+            <Tv size={14} /> Watch Together (Co-Vibe)
+          </button>
+        </div>
+      </div>
+
+      {modeTab === 'covibe' ? (
+        <div className="card">
+          <h3>Watch Together — Co-Vibe Room</h3>
+          <p className="muted" style={{ marginBottom: '12px' }}>
+            Enter the same Room ID as your friend to sync Play, Pause &amp; Seek in real time.
+          </p>
+          <div className="live-start-form" style={{ marginBottom: '12px' }}>
+            <input
+              placeholder="Room ID (e.g. friday-chill)"
+              value={coRoomId}
+              onChange={(e) => setCoRoomId(e.target.value)}
+            />
+            <input
+              placeholder="Video URL (.mp4 / Cloudinary Vibe URL)"
+              value={coVideoUrl}
+              onChange={(e) => setCoVideoUrl(e.target.value)}
+            />
+            <button type="button" className="btn-primary btn-sm" onClick={joinCoVibe}>
+              {coJoined ? 'Synced Room Active' : 'Join Room'}
+            </button>
+          </div>
+          <video
+            ref={coVideoRef}
+            src={coVideoUrl}
+            controls
+            className="preview-media"
+            onPlay={() => emitCoVibeSync(true)}
+            onPause={() => emitCoVibeSync(false)}
+            onSeeked={() => emitCoVibeSync(!coVideoRef.current?.paused)}
+          />
+        </div>
+      ) : !activeStream ? (
         <>
           <div className="card">
             <div className="vibes-title-wrap" style={{ marginBottom: '12px' }}>

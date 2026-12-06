@@ -19,7 +19,8 @@ import {
   Mic,
   Square,
   Lock,
-  Sparkles
+  Sparkles,
+  Ghost
 } from 'lucide-react';
 
 const MSG_EMOJIS = ['❤️', '👍', '😂', '😮', '🔥'];
@@ -46,6 +47,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [e2eeKey, setE2eeKey] = useState('');
   const [decryptedMap, setDecryptedMap] = useState({});
   const [smartReplies, setSmartReplies] = useState([]);
+  const [vanishMode, setVanishMode] = useState(false);
+  const [screenshotBanner, setScreenshotBanner] = useState('');
 
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -184,12 +187,25 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       if (activeChatUser?.id === from) setPeerTyping(false);
     };
 
+    const onVanishCleared = () => {
+      setMessages((prev) => prev.filter((m) => !m.is_vanish));
+    };
+
+    const onScreenshotAlert = ({ from, byName }) => {
+      if (activeChatUser?.id === from) {
+        setScreenshotBanner(`⚠️ ${byName || 'User'} took a screenshot / lost focus in Vanish Mode!`);
+        setTimeout(() => setScreenshotBanner(''), 4000);
+      }
+    };
+
     socket.on('message:new', onNewMessage);
     socket.on('message:updated', onMessageUpdated);
     socket.on('message:deleted', onMessageDeleted);
     socket.on('message:reaction', onMessageReaction);
     socket.on('typing:start', onTypingStart);
     socket.on('typing:stop', onTypingStop);
+    socket.on('message:vanish_cleared', onVanishCleared);
+    socket.on('chat:screenshot_alert', onScreenshotAlert);
 
     return () => {
       socket.off('message:new', onNewMessage);
@@ -198,8 +214,24 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       socket.off('message:reaction', onMessageReaction);
       socket.off('typing:start', onTypingStart);
       socket.off('typing:stop', onTypingStop);
+      socket.off('message:vanish_cleared', onVanishCleared);
+      socket.off('chat:screenshot_alert', onScreenshotAlert);
     };
   }, [socket, activeChatUser?.id, user?.id]);
+
+  // Vanish Mode screenshot / PrintScreen detection
+  useEffect(() => {
+    if (!vanishMode || !activeChatUser || !socket) return;
+    const onKeyUp = (e) => {
+      if (e.key === 'PrintScreen') {
+        socket.emit('chat:screenshot_alert', { to: activeChatUser.id, byName: user?.name });
+      }
+    };
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [vanishMode, activeChatUser?.id, socket]);
 
   const handleTyping = (val) => {
     setText(val);
@@ -221,6 +253,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           ? await encryptMessage(text.trim(), e2eeKey.trim())
           : text;
       formData.append('content', outgoingText);
+      if (vanishMode) formData.append('isVanish', 'true');
       if (mediaFile) formData.append('media', mediaFile);
       if (replyTo) formData.append('replyToId', replyTo.id);
 
@@ -384,6 +417,20 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
               <div className="chat-header-actions">
                 <button
+                  className={`icon-btn-circle ${vanishMode ? 'active-icon-btn' : ''}`}
+                  title="Toggle Vanish Mode (Disappearing Messages)"
+                  onClick={async () => {
+                    const next = !vanishMode;
+                    setVanishMode(next);
+                    if (!next && activeChatUser) {
+                      await apiRequest(`/api/messages/vanish/clear/${activeChatUser.id}`, { method: 'POST' }).catch(() => {});
+                      setMessages((prev) => prev.filter((m) => !m.is_vanish));
+                    }
+                  }}
+                >
+                  <Ghost size={16} />
+                </button>
+                <button
                   className={`icon-btn-circle ${e2eeEnabled ? 'active-icon-btn' : ''}`}
                   title="Toggle E2EE Encrypted Chat"
                   onClick={() => setE2eeEnabled(!e2eeEnabled)}
@@ -413,6 +460,15 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 </button>
               </div>
             </div>
+
+            {vanishMode && (
+              <div className="vanish-bar">
+                <Ghost size={14} />
+                <span>Vanish Mode Active — messages disappear when you turn off Vanish Mode</span>
+              </div>
+            )}
+
+            {screenshotBanner && <div className="alert-error">{screenshotBanner}</div>}
 
             {e2eeEnabled && (
               <div className="e2ee-bar">

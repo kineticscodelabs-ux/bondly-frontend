@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import StoriesBar from '../components/StoriesBar';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
-import { Flame, Clock } from 'lucide-react';
+import { Flame, Clock, SlidersHorizontal } from 'lucide-react';
 
 export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   const { socket } = useAuth();
@@ -98,6 +98,13 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
             onClick={() => setSort('popular')}
           >
             <Flame size={14} /> Popular
+          </button>
+          <button
+            className={`sort-pill ${sort === 'custom' ? 'active' : ''}`}
+            onClick={() => setSort('custom')}
+            title="Uses your Custom Feed Algorithm sliders"
+          >
+            <SlidersHorizontal size={14} /> Custom Mix
           </button>
         </div>
       </div>

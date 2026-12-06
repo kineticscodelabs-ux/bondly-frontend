@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Image, Video, X, Send, Sparkles } from 'lucide-react';
+import { Image, Video, X, Send, Sparkles, Clock, Users, HelpCircle } from 'lucide-react';
 
 export default function CreatePost({ onPostCreated, defaultCategory = 'fragment' }) {
   const { user } = useAuth();
@@ -12,6 +12,10 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
   const [textCategory, setTextCategory] = useState(defaultCategory === 'post' ? 'post' : 'fragment');
   const [posting, setPosting] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
+  const [showExtras, setShowExtras] = useState(false);
+  const [scheduledFor, setScheduledFor] = useState('');
+  const [collabUsername, setCollabUsername] = useState('');
+  const [amaQuestion, setAmaQuestion] = useState('');
 
   const handleAiCaption = async () => {
     setGeneratingAi(true);
@@ -53,13 +57,30 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
       } else {
         formData.append('category', textCategory);
       }
+      if (scheduledFor) {
+        formData.append('scheduledAt', String(new Date(scheduledFor).getTime()));
+      }
+      if (collabUsername.trim()) {
+        formData.append('collabUsername', collabUsername.trim());
+      }
+      if (amaQuestion.trim()) {
+        formData.append('amaQuestion', amaQuestion.trim());
+      }
       const data = await apiRequest('/api/posts', {
         method: 'POST',
         body: formData
       });
       setContent('');
+      setScheduledFor('');
+      setCollabUsername('');
+      setAmaQuestion('');
+      setShowExtras(false);
       clearMedia();
-      onPostCreated?.(data.post);
+      if (data.scheduled) {
+        alert('Time Capsule scheduled! It will auto-publish at your chosen date & time.');
+      } else {
+        onPostCreated?.(data.post);
+      }
     } catch (err) {
       alert(err.message);
     } finally {
@@ -127,6 +148,14 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
           <div className="create-post-right-btns">
             <button
               type="button"
+              className="btn-ghost btn-sm"
+              onClick={() => setShowExtras(!showExtras)}
+              title="Time Capsule, Collab & AMA"
+            >
+              <Clock size={14} /> Options
+            </button>
+            <button
+              type="button"
               className="btn-secondary btn-sm"
               onClick={handleAiCaption}
               disabled={generatingAi}
@@ -145,6 +174,36 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
             </button>
           </div>
         </div>
+        {showExtras && (
+          <div className="create-extras-grid">
+            <div className="form-group">
+              <label><Clock size={12} /> Time Capsule (Schedule)</label>
+              <input
+                type="datetime-local"
+                value={scheduledFor}
+                onChange={(e) => setScheduledFor(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label><Users size={12} /> Collab Username</label>
+              <input
+                type="text"
+                placeholder="@priya"
+                value={collabUsername}
+                onChange={(e) => setCollabUsername(e.target.value)}
+              />
+            </div>
+            <div className="form-group">
+              <label><HelpCircle size={12} /> AMA / Q&amp;A Prompt</label>
+              <input
+                type="text"
+                placeholder="Ask me anything..."
+                value={amaQuestion}
+                onChange={(e) => setAmaQuestion(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );
