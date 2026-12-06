@@ -43,6 +43,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [editing, setEditing] = useState(false);
   const [editContent, setEditContent] = useState(post.content);
   const [showReactions, setShowReactions] = useState(false);
+  const [showReactorsModal, setShowReactorsModal] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [replyingTo, setReplyingTo] = useState(null);
@@ -360,7 +361,37 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         <button type="button" className="btn-ghost btn-sm" onClick={() => setDismissedByMl(false)}>
           Show anyway
         </button>
-      </article>
+        {showReactorsModal && (
+        <div className="modal-backdrop" onClick={() => setShowReactorsModal(false)}>
+          <div className="modal-card modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Reactions ({post.totalReactions || 0})</h3>
+              <button type="button" className="icon-btn" onClick={() => setShowReactorsModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {(post.reactions || []).map((r) => (
+                <div
+                  key={`${r.user_id}-${r.type}`}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                  onClick={() => {
+                    setShowReactorsModal(false);
+                    onOpenProfile?.(r.user_id);
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <img src={mediaUrl(r.avatar)} alt={r.name} className="avatar-sm" />
+                    <strong>{r.name}</strong>
+                  </div>
+                  <span style={{ fontSize: '1.15rem' }}>{EMOJI_MAP[r.type] || '👍'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </article>
     );
   }
 
@@ -657,12 +688,26 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       )}
 
       <div className="post-stats">
-        <div className="reactions-summary">
+        <button
+          type="button"
+          className="reactions-summary clickable"
+          style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', cursor: 'pointer' }}
+          onClick={() => (post.reactions?.length > 0) && setShowReactorsModal(true)}
+          title="See who reacted"
+        >
           {topEmojis.map((t) => (
             <span key={t} className="reaction-badge">{EMOJI_MAP[t]}</span>
           ))}
-          {post.totalReactions > 0 && <span>{post.totalReactions}</span>}
-        </div>
+          {post.totalReactions > 0 && (
+            <span>
+              {post.reactions?.[0]?.name
+                ? post.totalReactions === 1
+                  ? post.reactions[0].name
+                  : `${post.reactions[0].name} + ${post.totalReactions - 1}`
+                : post.totalReactions}
+            </span>
+          )}
+        </button>
         <div className="post-counts-right">
           <button onClick={() => setShowComments(!showComments)}>
             {post.totalComments || 0} comments
@@ -982,6 +1027,36 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           </div>
         );
       })()}
+      {showReactorsModal && (
+        <div className="modal-backdrop" onClick={() => setShowReactorsModal(false)}>
+          <div className="modal-card modal-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Reactions ({post.totalReactions || 0})</h3>
+              <button type="button" className="icon-btn" onClick={() => setShowReactorsModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {(post.reactions || []).map((r) => (
+                <div
+                  key={`${r.user_id}-${r.type}`}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
+                  onClick={() => {
+                    setShowReactorsModal(false);
+                    onOpenProfile?.(r.user_id);
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <img src={mediaUrl(r.avatar)} alt={r.name} className="avatar-sm" />
+                    <strong>{r.name}</strong>
+                  </div>
+                  <span style={{ fontSize: '1.15rem' }}>{EMOJI_MAP[r.type] || '👍'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 }

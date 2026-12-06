@@ -76,12 +76,19 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
   }, [query]);
 
   const toggleFollow = async (userId) => {
+    const flip = (list) =>
+      list.map((u) => (u.id === userId ? { ...u, isFollowing: !u.isFollowing } : u));
+    setSuggestions(flip);
+    setSearchUsers(flip);
     try {
       const data = await apiRequest(`/api/users/${userId}/follow`, { method: 'POST' });
-      setSuggestions((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, isFollowing: data.isFollowing } : u))
-      );
+      const sync = (list) =>
+        list.map((u) => (u.id === userId ? { ...u, isFollowing: data.isFollowing } : u));
+      setSuggestions(sync);
+      setSearchUsers(sync);
     } catch (err) {
+      setSuggestions(flip);
+      setSearchUsers(flip);
       console.error(err);
     }
   };

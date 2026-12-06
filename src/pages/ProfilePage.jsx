@@ -66,21 +66,23 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   };
 
   const handleToggleFollowUser = async (uid) => {
+    const flip = (list) =>
+      list.map((u) => (u.id === uid ? { ...u, isFollowing: !u.isFollowing } : u));
+    setFollowModal((prev) => (prev ? { ...prev, users: flip(prev.users) } : null));
+    setSuggestions(flip);
     try {
       const d = await apiRequest(`/api/users/${uid}/follow`, { method: 'POST' });
-      setFollowModal((prev) =>
-        prev
-          ? {
-              ...prev,
-              users: prev.users.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u))
-            }
-          : null
-      );
-      setSuggestions((prev) => prev.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u)));
+      const sync = (list) =>
+        list.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u));
+      setFollowModal((prev) => (prev ? { ...prev, users: sync(prev.users) } : null));
+      setSuggestions(sync);
       if (isOwnProfile && d.followingCount !== undefined) {
         setProfile((prev) => (prev ? { ...prev, followingCount: d.followingCount } : prev));
       }
-    } catch {}
+    } catch {
+      setFollowModal((prev) => (prev ? { ...prev, users: flip(prev.users) } : null));
+      setSuggestions(flip);
+    }
   };
 
   const handlePinPost = async (postId) => {
@@ -115,6 +117,16 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   }, [targetId]);
 
   const handleFollowToggle = async () => {
+    const wasFollowing = !!profile?.isFollowing;
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            isFollowing: !wasFollowing,
+            followersCount: Math.max(0, (prev.followersCount || 0) + (wasFollowing ? -1 : 1))
+          }
+        : prev
+    );
     try {
       const data = await apiRequest(`/api/users/${profile.id}/follow`, { method: 'POST' });
       setProfile((prev) => ({
@@ -123,6 +135,15 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
         followersCount: data.followersCount
       }));
     } catch (err) {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              isFollowing: wasFollowing,
+              followersCount: Math.max(0, (prev.followersCount || 0) + (wasFollowing ? 1 : -1))
+            }
+          : prev
+      );
       console.error(err);
     }
   };
