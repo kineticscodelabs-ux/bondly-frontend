@@ -49,6 +49,25 @@ function MainApp() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
   const [callState, setCallState] = useState(null);
+
+  useEffect(() => {
+    try {
+      if (callState) {
+        sessionStorage.setItem(
+          'bondly_active_call',
+          JSON.stringify({
+            peer: callState.peer,
+            callType: callState.callType,
+            status: callState.status,
+            offer: callState.offer || null,
+            savedAt: Date.now()
+          })
+        );
+      } else {
+        sessionStorage.removeItem('bondly_active_call');
+      }
+    } catch {}
+  }, [callState?.status, callState?.peer?.id, callState?.callType]);
   const [showStudio, setShowStudio] = useState(false);
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('bondly_theme') || 'system');
 
@@ -111,10 +130,31 @@ function MainApp() {
     };
 
     const onIncomingCall = ({ from, offer, callType, caller }) => {
+      setCallState((prev) => {
+        // If we were reconnecting from a page refresh, auto-accept the fresh offer!
+        if (prev && prev.status === 'reconnecting' && prev.peer?.id === from) {
+          return {
+            status: 'incoming',
+            autoAccept: true,
+            callType,
+            offer,
+            peer: caller || prev.peer
+          };
+        }
+        return {
+          status: 'incoming',
+          callType,
+          offer,
+          peer: caller || { id: from, name: 'User', avatar: '' }
+        };
+      });
+    };
+
+    const onInvited = ({ from, callType, caller }) => {
       setCallState({
         status: 'incoming',
-        callType,
-        offer,
+        callType: callType || 'audio',
+        offer: null,
         peer: caller || { id: from, name: 'User', avatar: '' }
       });
     };
@@ -123,13 +163,33 @@ function MainApp() {
       notifyMlProfile(profile);
     };
 
+    // Restore active call after page refresh
+    try {
+      const raw = sessionStorage.getItem('bondly_active_call');
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (saved?.peer?.id && Date.now() - (saved.savedAt || 0) < 10 * 60 * 1000) {
+          if (saved.status === 'connected' || saved.status === 'calling') {
+            setCallState({ ...saved, status: 'reconnecting' });
+            socket.emit('call:rejoin', { to: saved.peer.id, callType: saved.callType });
+          } else if (saved.status === 'incoming' && saved.offer) {
+            setCallState(saved);
+          }
+        } else {
+          sessionStorage.removeItem('bondly_active_call');
+        }
+      }
+    } catch {}
+
     socket.on('notification:new', onNotif);
     socket.on('call:incoming', onIncomingCall);
+    socket.on('call:invited', onInvited);
     socket.on('ml:profile_updated', onMlUpdate);
 
     return () => {
       socket.off('notification:new', onNotif);
       socket.off('call:incoming', onIncomingCall);
+      socket.off('call:invited', onInvited);
       socket.off('ml:profile_updated', onMlUpdate);
     };
   }, [socket]);

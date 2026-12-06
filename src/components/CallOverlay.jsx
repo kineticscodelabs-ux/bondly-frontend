@@ -1,5 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, MonitorUp } from 'lucide-react';
+import {
+  Phone,
+  PhoneOff,
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  MonitorUp,
+  Volume2,
+  VolumeX,
+  Hand,
+  UserPlus,
+  RefreshCw,
+  Sparkles,
+  PictureInPicture2,
+  X
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api';
 
@@ -10,13 +26,25 @@ const DEFAULT_ICE = {
   ]
 };
 
+const CALL_REACTIONS = ['❤️', '🔥', '😂', '👏'];
+
 export default function CallOverlay({ callState, setCallState }) {
   const { user, socket } = useAuth();
   const [muted, setMuted] = useState(false);
+  const [speakerOn, setSpeakerOn] = useState(true);
   const [camOff, setCamOff] = useState(false);
+  const [facingMode, setFacingMode] = useState('user');
+  const [videoFilter, setVideoFilter] = useState('none'); // 'none' | 'blur' | 'warm'
   const [sharingScreen, setSharingScreen] = useState(false);
+  const [handRaised, setHandRaised] = useState(false);
+  const [peerHandRaised, setPeerHandRaised] = useState(false);
+  const [showAddPeople, setShowAddPeople] = useState(false);
+  const [peopleList, setPeopleList] = useState([]);
+  const [invitedPeers, setInvitedPeers] = useState([]);
+  const [floatingReactions, setFloatingReactions] = useState([]);
   const [seconds, setSeconds] = useState(0);
   const [mediaWarning, setMediaWarning] = useState('');
+
   const iceConfigRef = useRef(DEFAULT_ICE);
   const iceLoadedRef = useRef(false);
 
@@ -57,11 +85,17 @@ export default function CallOverlay({ callState, setCallState }) {
     pendingCandidates.current = [];
     setSeconds(0);
     setMuted(false);
+    setSpeakerOn(true);
     setCamOff(false);
+    setHandRaised(false);
+    setPeerHandRaised(false);
+    setShowAddPeople(false);
+    setInvitedPeers([]);
+    setFloatingReactions([]);
     setMediaWarning('');
   };
 
-  const getMediaStream = async (callType) => {
+  const getMediaStream = async (callType, camFacing = facingMode) => {
     const audioConstraints = {
       echoCancellation: true,
       noiseSuppression: true,
@@ -70,7 +104,7 @@ export default function CallOverlay({ callState, setCallState }) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: audioConstraints,
-        video: callType === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
+        video: callType === 'video' ? { facingMode: camFacing, width: { ideal: 640 }, height: { ideal: 480 } } : false
       });
       localStreamRef.current = stream;
       if (localVideoRef.current) {
@@ -78,7 +112,7 @@ export default function CallOverlay({ callState, setCallState }) {
         localVideoRef.current.play?.().catch(() => {});
       }
       return stream;
-    } catch (err) {
+    } catch {
       if (callType === 'video') {
         try {
           const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
@@ -97,6 +131,7 @@ export default function CallOverlay({ callState, setCallState }) {
     if (!rs) return;
     if (remoteAudioRef.current) {
       remoteAudioRef.current.srcObject = rs;
+      remoteAudioRef.current.muted = !speakerOn;
       remoteAudioRef.current.play?.().catch(() => {});
     }
     if (remoteVideoRef.current) {
@@ -106,6 +141,10 @@ export default function CallOverlay({ callState, setCallState }) {
   };
 
   const createPeerConnection = (peerId) => {
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
     const pc = new RTCPeerConnection(iceConfigRef.current);
     pcRef.current = pc;
 
@@ -134,42 +173,51 @@ export default function CallOverlay({ callState, setCallState }) {
     return pc;
   };
 
+  const initiateOffer = async (peerId, callType) => {
+    await ensureIceServers();
+    const pc = createPeerConnection(peerId);
+    const stream = localStreamRef.current || (await getMediaStream(callType));
+
+    if (stream) {
+      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    } else {
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      if (callType === 'video') {
+        pc.addTransceiver('video', { direction: 'recvonly' });
+      }
+    }
+
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+
+    socket?.emit('call:offer', {
+      to: peerId,
+      offer,
+      callType,
+      caller: { id: user.id, name: user.name, avatar: user.avatar }
+    });
+  };
+
   // Outgoing call initiation
   useEffect(() => {
     if (!callState || callState.status !== 'calling' || !socket) return;
-
-    let active = true;
-    (async () => {
-      await ensureIceServers();
-      if (!active) return;
-      const pc = createPeerConnection(callState.peer.id);
-      const stream = await getMediaStream(callState.callType);
-      if (!active) return;
-
-      if (stream) {
-        stream.getTracks().forEach((track) => pc.addTrack(track, stream));
-      } else {
-        pc.addTransceiver('audio', { direction: 'recvonly' });
-        if (callState.callType === 'video') {
-          pc.addTransceiver('video', { direction: 'recvonly' });
-        }
-      }
-
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-
-      socket.emit('call:offer', {
-        to: callState.peer.id,
-        offer,
-        callType: callState.callType,
-        caller: { id: user.id, name: user.name, avatar: user.avatar }
-      });
-    })();
-
-    return () => {
-      active = false;
-    };
+    initiateOffer(callState.peer.id, callState.callType);
   }, [callState?.status, callState?.peer?.id]);
+
+  // Auto-accept when reconnecting after page refresh
+  useEffect(() => {
+    if (callState?.status === 'incoming' && callState?.autoAccept && callState?.offer) {
+      acceptIncoming();
+    }
+  }, [callState?.status, callState?.autoAccept]);
+
+  const spawnReaction = (emoji, fromName) => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setFloatingReactions((prev) => [...prev.slice(-8), { id, emoji, fromName }]);
+    setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 2200);
+  };
 
   // Socket signaling listeners
   useEffect(() => {
@@ -194,6 +242,22 @@ export default function CallOverlay({ callState, setCallState }) {
       }
     };
 
+    const onPeerRejoined = async ({ from, callType }) => {
+      if (callState?.peer?.id === from) {
+        setMediaWarning('Peer refreshed — reconnecting audio/video...');
+        await initiateOffer(from, callType || callState.callType);
+        setMediaWarning('');
+      }
+    };
+
+    const onRaiseHand = ({ from, raised }) => {
+      if (callState?.peer?.id === from) setPeerHandRaised(raised);
+    };
+
+    const onCallReaction = ({ emoji, name }) => {
+      spawnReaction(emoji, name);
+    };
+
     const onEndedOrRejected = () => {
       cleanup();
       setCallState(null);
@@ -201,16 +265,22 @@ export default function CallOverlay({ callState, setCallState }) {
 
     socket.on('call:answered', onAnswered);
     socket.on('call:ice-candidate', onIceCandidate);
+    socket.on('call:peer-rejoined', onPeerRejoined);
+    socket.on('call:raise-hand', onRaiseHand);
+    socket.on('call:reaction', onCallReaction);
     socket.on('call:rejected', onEndedOrRejected);
     socket.on('call:ended', onEndedOrRejected);
 
     return () => {
       socket.off('call:answered', onAnswered);
       socket.off('call:ice-candidate', onIceCandidate);
+      socket.off('call:peer-rejoined', onPeerRejoined);
+      socket.off('call:raise-hand', onRaiseHand);
+      socket.off('call:reaction', onCallReaction);
       socket.off('call:rejected', onEndedOrRejected);
       socket.off('call:ended', onEndedOrRejected);
     };
-  }, [socket]);
+  }, [socket, callState?.peer?.id, callState?.callType]);
 
   // Attach local & remote streams whenever video/audio elements mount on status change
   useEffect(() => {
@@ -219,7 +289,7 @@ export default function CallOverlay({ callState, setCallState }) {
       localVideoRef.current.play?.().catch(() => {});
     }
     attachRemoteMedia();
-  }, [callState?.status, callState?.callType]);
+  }, [callState?.status, callState?.callType, speakerOn]);
 
   // Call timer
   useEffect(() => {
@@ -231,7 +301,6 @@ export default function CallOverlay({ callState, setCallState }) {
   if (!callState) return null;
 
   const acceptIncoming = async () => {
-    // Unlock mobile audio playback during user gesture
     remoteAudioRef.current?.play?.().catch(() => {});
     await ensureIceServers();
     const pc = createPeerConnection(callState.peer.id);
@@ -245,16 +314,22 @@ export default function CallOverlay({ callState, setCallState }) {
       }
     }
 
-    await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
-    for (const c of pendingCandidates.current) {
-      await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
-    }
-    pendingCandidates.current = [];
+    if (callState.offer) {
+      await pc.setRemoteDescription(new RTCSessionDescription(callState.offer));
+      for (const c of pendingCandidates.current) {
+        await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      }
+      pendingCandidates.current = [];
 
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    socket.emit('call:answer', { to: callState.peer.id, answer });
-    setCallState((prev) => ({ ...prev, status: 'connected' }));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socket.emit('call:answer', { to: callState.peer.id, answer });
+      setCallState((prev) => ({ ...prev, status: 'connected', autoAccept: false }));
+    } else {
+      // Invited to call without offer yet — notify host we're ready
+      socket.emit('call:rejoin', { to: callState.peer.id, callType: callState.callType });
+      setCallState((prev) => ({ ...prev, status: 'reconnecting' }));
+    }
   };
 
   const rejectIncoming = () => {
@@ -277,11 +352,99 @@ export default function CallOverlay({ callState, setCallState }) {
     });
   };
 
+  const toggleSpeaker = () => {
+    const next = !speakerOn;
+    setSpeakerOn(next);
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = !next;
+      if (next) remoteAudioRef.current.play?.().catch(() => {});
+    }
+  };
+
+  const toggleRaiseHand = () => {
+    const next = !handRaised;
+    setHandRaised(next);
+    socket?.emit('call:raise-hand', {
+      to: callState.peer.id,
+      raised: next,
+      name: user.name
+    });
+  };
+
+  const openAddPeople = async () => {
+    setShowAddPeople(true);
+    try {
+      const d = await apiRequest('/api/users/suggestions');
+      setPeopleList((d.users || []).filter((u) => u.id !== callState.peer.id && u.id !== user.id));
+    } catch {}
+  };
+
+  const invitePerson = (person) => {
+    socket?.emit('call:invite', {
+      to: person.id,
+      callType: callState.callType,
+      caller: { id: user.id, name: user.name, avatar: user.avatar }
+    });
+    setInvitedPeers((prev) => (prev.some((p) => p.id === person.id) ? prev : [...prev, person]));
+  };
+
   const toggleCam = () => {
     const next = !camOff;
     setCamOff(next);
     localStreamRef.current?.getVideoTracks().forEach((t) => {
       t.enabled = !next;
+    });
+  };
+
+  const switchCamera = async () => {
+    if (!pcRef.current) return;
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    setFacingMode(nextFacing);
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: nextFacing, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      const newTrack = newStream.getVideoTracks()[0];
+      const sender = pcRef.current.getSenders().find((s) => s.track?.kind === 'video');
+      if (sender && newTrack) {
+        await sender.replaceTrack(newTrack);
+      }
+      localStreamRef.current?.getVideoTracks().forEach((t) => {
+        t.stop();
+        localStreamRef.current.removeTrack(t);
+      });
+      if (newTrack && localStreamRef.current) {
+        localStreamRef.current.addTrack(newTrack);
+      }
+      if (localVideoRef.current && localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+    } catch {
+      setMediaWarning('Unable to switch camera on this device.');
+    }
+  };
+
+  const toggleVideoFilter = () => {
+    setVideoFilter((prev) => (prev === 'none' ? 'blur' : prev === 'blur' ? 'warm' : 'none'));
+  };
+
+  const togglePiP = async () => {
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (remoteVideoRef.current?.requestPictureInPicture) {
+        await remoteVideoRef.current.requestPictureInPicture();
+      }
+    } catch {}
+  };
+
+  const sendVideoReaction = (emoji) => {
+    spawnReaction(emoji, 'You');
+    socket?.emit('call:reaction', {
+      to: callState.peer.id,
+      emoji,
+      name: user.name
     });
   };
 
@@ -327,10 +490,42 @@ export default function CallOverlay({ callState, setCallState }) {
       <div className="call-card">
         <audio ref={remoteAudioRef} autoPlay playsInline />
 
+        {(handRaised || peerHandRaised) && (
+          <div className="call-hand-banner">
+            ✋ {peerHandRaised ? `${callState.peer.name} raised their hand` : 'You raised your hand'}
+          </div>
+        )}
+
+        {invitedPeers.length > 0 && (
+          <div className="call-invited-row">
+            {invitedPeers.map((p) => (
+              <span key={p.id} className="call-invited-chip">Invited: {p.name}</span>
+            ))}
+          </div>
+        )}
+
         {callState.callType === 'video' && callState.status === 'connected' ? (
           <div className="video-stage">
             <video ref={remoteVideoRef} autoPlay playsInline muted className="remote-video" />
-            <video ref={localVideoRef} autoPlay playsInline muted className="local-video" />
+            <video
+              ref={localVideoRef}
+              autoPlay
+              playsInline
+              muted
+              className={`local-video filter-${videoFilter}`}
+            />
+            <div className="call-floating-reactions">
+              {floatingReactions.map((r) => (
+                <span key={r.id} className="call-float-emoji">{r.emoji}</span>
+              ))}
+            </div>
+            <div className="call-video-reaction-bar">
+              {CALL_REACTIONS.map((emoji) => (
+                <button key={emoji} type="button" onClick={() => sendVideoReaction(emoji)}>
+                  {emoji}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="audio-stage">
@@ -341,12 +536,35 @@ export default function CallOverlay({ callState, setCallState }) {
                 ? `Incoming ${callState.callType === 'video' ? 'Video' : 'Voice'} Call...`
                 : callState.status === 'calling'
                 ? `Calling (${callState.callType})...`
+                : callState.status === 'reconnecting'
+                ? 'Reconnecting call...'
                 : formatDuration(seconds)}
             </p>
           </div>
         )}
 
         {mediaWarning && <p className="call-warning">{mediaWarning}</p>}
+
+        {showAddPeople && (
+          <div className="call-add-people-box">
+            <div className="call-add-header">
+              <strong>Add People to Call</strong>
+              <button type="button" className="icon-btn" onClick={() => setShowAddPeople(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="call-add-list">
+              {peopleList.slice(0, 6).map((p) => (
+                <div key={p.id} className="call-add-row">
+                  <span>{p.name}</span>
+                  <button type="button" className="btn-primary btn-sm" onClick={() => invitePerson(p)}>
+                    Invite
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="call-controls">
           {callState.status === 'incoming' ? (
@@ -362,13 +580,31 @@ export default function CallOverlay({ callState, setCallState }) {
             </>
           ) : (
             <>
-              <button className={`call-btn ${muted ? 'active' : ''}`} onClick={toggleMute}>
+              <button className={`call-btn ${!speakerOn ? 'active' : ''}`} onClick={toggleSpeaker} title="Speaker On/Off">
+                {speakerOn ? <Volume2 size={20} /> : <VolumeX size={20} />}
+              </button>
+              <button className={`call-btn ${muted ? 'active' : ''}`} onClick={toggleMute} title="Mute Mic">
                 {muted ? <MicOff size={20} /> : <Mic size={20} />}
+              </button>
+              <button className={`call-btn ${handRaised ? 'active' : ''}`} onClick={toggleRaiseHand} title="Raise Hand">
+                <Hand size={20} />
+              </button>
+              <button className="call-btn" onClick={openAddPeople} title="Add People">
+                <UserPlus size={20} />
               </button>
               {callState.callType === 'video' && (
                 <>
-                  <button className={`call-btn ${camOff ? 'active' : ''}`} onClick={toggleCam}>
+                  <button className={`call-btn ${camOff ? 'active' : ''}`} onClick={toggleCam} title="Camera On/Off">
                     {camOff ? <VideoOff size={20} /> : <Video size={20} />}
+                  </button>
+                  <button className="call-btn" onClick={switchCamera} title="Switch Front/Rear Camera">
+                    <RefreshCw size={20} />
+                  </button>
+                  <button className={`call-btn ${videoFilter !== 'none' ? 'active' : ''}`} onClick={toggleVideoFilter} title="Video Filter / Blur">
+                    <Sparkles size={20} />
+                  </button>
+                  <button className="call-btn" onClick={togglePiP} title="Picture-in-Picture">
+                    <PictureInPicture2 size={20} />
                   </button>
                   <button
                     className={`call-btn ${sharingScreen ? 'active' : ''}`}
@@ -379,7 +615,7 @@ export default function CallOverlay({ callState, setCallState }) {
                   </button>
                 </>
               )}
-              <button className="call-btn decline" onClick={endCall}>
+              <button className="call-btn decline" onClick={endCall} title="End Call">
                 <PhoneOff size={22} />
               </button>
             </>
