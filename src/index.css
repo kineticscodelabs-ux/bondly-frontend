@@ -1732,10 +1732,17 @@ input:focus, textarea:focus {
   gap: 12px;
   flex-wrap: wrap;
 }
-.ent-top-logo {
-  height: 52px;
-  width: auto;
+.ent-top-icon {
+  height: 36px;
+  width: 36px;
+  object-fit: contain;
   display: block;
+}
+.ent-brand-wordmark {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
 }
 .ent-kcl-badge {
   display: inline-flex;

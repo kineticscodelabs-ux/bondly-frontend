@@ -239,7 +239,8 @@ export default function AuthPage() {
       <header className="ent-topbar">
         <div className="ent-topbar-inner">
           <div className="ent-brand-group">
-            <img src="/logo.png" alt="Bondly" className="ent-top-logo" />
+            <img src="/icon.png" alt="Bondly" className="ent-top-icon" />
+            <span className="ent-brand-wordmark">Bondly</span>
             <a
               href="https://www.kineticcodelabs.in"
               target="_blank"

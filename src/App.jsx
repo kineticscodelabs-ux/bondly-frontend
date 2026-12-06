@@ -180,8 +180,8 @@ function MainApp() {
             className="logo-btn"
             onClick={() => setPage('feed')}
           >
-            <img src="/logo.png" alt="Bondly — Real People, Real Connections." className="topbar-full-logo" />
-            <img src="/icon.png" alt="Bondly" className="topbar-mobile-icon" />
+            <img src="/icon.png" alt="Bondly" className="ent-top-icon" />
+            <span className="ent-brand-wordmark hide-xs">Bondly</span>
           </button>
 
           <form className="topbar-search" onSubmit={handleTopSearch}>
