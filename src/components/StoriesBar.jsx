@@ -96,7 +96,11 @@ export default function StoriesBar({ onOpenProfile }) {
       }
     };
     audio.onended = () => setStoryMusicPlaying(false);
-    audio.play().then(() => setStoryMusicPlaying(true)).catch(() => {});
+    audio.play().then(() => setStoryMusicPlaying(true)).catch(() => {
+      audio.muted = true;
+      setStoryMuted(true);
+      audio.play().then(() => setStoryMusicPlaying(true)).catch(() => {});
+    });
     storyAudioRef.current = audio;
 
     return () => {
@@ -162,14 +166,21 @@ export default function StoriesBar({ onOpenProfile }) {
     }
   };
 
-  const toggleStoryMute = () => {
+  const toggleStoryMute = (e) => {
+    e?.stopPropagation?.();
     const next = !storyMuted;
     setStoryMuted(next);
     if (storyAudioRef.current) {
       storyAudioRef.current.muted = next;
+      if (!next) {
+        storyAudioRef.current.play().then(() => setStoryMusicPlaying(true)).catch(() => {});
+      }
     }
     if (storyVideoRef.current) {
       storyVideoRef.current.muted = next;
+      if (!next) {
+        storyVideoRef.current.play().catch(() => {});
+      }
     }
   };
 
@@ -386,17 +397,15 @@ export default function StoriesBar({ onOpenProfile }) {
                   <span>{formatTimeAgo(currentStory.created_at)}</span>
                 </div>
               </div>
-              <div className="story-viewer-actions">
-                {(currentStory.music?.audioUrl || currentStory.media_type === 'video') && (
-                  <button
-                    type="button"
-                    className="icon-btn-dark"
-                    onClick={toggleStoryMute}
-                    title={storyMuted ? 'Unmute Sound' : 'Mute Sound'}
-                  >
-                    {storyMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
-                  </button>
-                )}
+              <div className="story-viewer-actions" style={{ zIndex: 25 }} onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="icon-btn-dark"
+                  onClick={toggleStoryMute}
+                  title={storyMuted ? 'Unmute Sound' : 'Mute Sound'}
+                >
+                  {storyMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                </button>
                 {currentStory.user_id === user?.id && (
                   <button className="icon-btn-dark" onClick={handleDeleteStory} title="Delete Story">
                     <Trash2 size={18} />
@@ -488,14 +497,60 @@ export default function StoriesBar({ onOpenProfile }) {
                     );
                   } catch {}
                 }
-                return <p className="story-full-text">{currentStory.text_content}</p>;
+                return (
+                  <p
+                    className="story-full-text"
+                    style={
+                      currentStory.layout
+                        ? {
+                            position: 'absolute',
+                            left: `${currentStory.layout.textX ?? 50}%`,
+                            top: `${currentStory.layout.textY ?? 50}%`,
+                            transform: 'translate(-50%, -50%)',
+                            fontSize: `${currentStory.layout.textSize ?? 20}px`,
+                            width: '86%',
+                            margin: 0
+                          }
+                        : undefined
+                    }
+                  >
+                    {currentStory.text_content}
+                  </p>
+                );
               })()}
               {currentStory.media_type !== 'text' && currentStory.text_content && (
-                <div className="story-caption-overlay">{currentStory.text_content}</div>
+                <div
+                  className="story-caption-overlay"
+                  style={
+                    currentStory.layout
+                      ? {
+                          left: `${currentStory.layout.textX ?? 50}%`,
+                          top: `${currentStory.layout.textY ?? 50}%`,
+                          bottom: 'auto',
+                          transform: 'translate(-50%, -50%)',
+                          fontSize: `${currentStory.layout.textSize ?? 18}px`
+                        }
+                      : undefined
+                  }
+                >
+                  {currentStory.text_content}
+                </div>
               )}
 
               {/* Interactive Story Stickers */}
-              <div className="story-stickers-overlay">
+              <div
+                className="story-stickers-overlay"
+                style={
+                  currentStory.layout
+                    ? {
+                        left: `${currentStory.layout.stickerX ?? 50}%`,
+                        top: `${currentStory.layout.stickerY ?? 75}%`,
+                        bottom: 'auto',
+                        transform: `translate(-50%, -50%) scale(${currentStory.layout.stickerScale ?? 1})`
+                      }
+                    : undefined
+                }
+              >
                 {currentStory.sticker_poll_q && (
                   <div className="story-sticker-card">
                     <strong>📊 {currentStory.sticker_poll_q}</strong>

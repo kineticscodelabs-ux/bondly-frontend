@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { apiRequest } from '../api';
 import { INSTAGRAM_FILTERS, buildFilterString, bakeFilteredImage } from '../utils/imageFilters';
 import GifPicker from './GifPicker';
@@ -77,6 +77,35 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
   // Music Picker (30s clip)
   const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState(null);
+
+  // Story drag & resize layout (x%, y%, textSize, stickerScale)
+  const [storyLayout, setStoryLayout] = useState({
+    textX: 50,
+    textY: 50,
+    textSize: 20,
+    stickerX: 50,
+    stickerY: 78,
+    stickerScale: 1,
+    musicX: 50,
+    musicY: 14
+  });
+  const [editingStoryText, setEditingStoryText] = useState(false);
+  const storyCanvasRef = useRef(null);
+  const dragKindRef = useRef(null);
+
+  const handleStoryPointerMove = (e) => {
+    if (!dragKindRef.current || !storyCanvasRef.current) return;
+    const rect = storyCanvasRef.current.getBoundingClientRect();
+    const x = Math.max(8, Math.min(92, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.max(8, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
+    const kind = dragKindRef.current;
+    setStoryLayout((prev) => {
+      if (kind === 'text') return { ...prev, textX: Math.round(x), textY: Math.round(y) };
+      if (kind === 'sticker') return { ...prev, stickerX: Math.round(x), stickerY: Math.round(y) };
+      if (kind === 'music') return { ...prev, musicX: Math.round(x), musicY: Math.round(y) };
+      return prev;
+    });
+  };
 
   const [submitting, setSubmitting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
@@ -160,6 +189,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
             if (linkUrl.trim()) fd.append('linkUrl', linkUrl.trim());
           }
           if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
+          fd.append('layout', JSON.stringify(storyLayout));
           await apiRequest('/api/stories', { method: 'POST', body: fd });
         }
         resetAll();
@@ -493,29 +523,145 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           <div className="studio-live-preview-wrap">
             <span className="studio-preview-badge">👁️ Live {tab.charAt(0).toUpperCase() + tab.slice(1)} Preview</span>
             {tab === 'story' ? (
-              <div
-                className="studio-story-live-card"
-                style={{ background: previews[0] ? '#0f172a' : storyBg }}
-              >
-                {previews[0]?.type?.startsWith('image/') && (
-                  <img src={previews[0].url} alt="Story preview" className="studio-story-live-media" style={{ filter: activeFilterCss }} />
-                )}
-                {previews[0]?.type?.startsWith('video/') && (
-                  <video src={previews[0].url} className="studio-story-live-media" muted autoPlay loop />
-                )}
-                {selectedMusic && (
-                  <div className="studio-story-live-music">🎵 {selectedMusic.title} — {selectedMusic.artist}</div>
-                )}
-                <p className={`studio-story-live-text story-font-${storyFont}`}>
-                  {content || (previews.length ? '' : 'Your Story text appears here...')}
-                </p>
-                {storyPollQ.trim() && (
-                  <div className="studio-story-live-sticker">📊 {storyPollQ}</div>
-                )}
-                {previews.length > 1 && (
-                  <span className="studio-story-slide-count">+{previews.length - 1} more slide(s)</span>
-                )}
-              </div>
+              <>
+                <div
+                  ref={storyCanvasRef}
+                  className="studio-story-live-card"
+                  style={{ background: previews[0] ? '#0f172a' : storyBg, position: 'relative', overflow: 'hidden', touchAction: 'none' }}
+                  onPointerMove={handleStoryPointerMove}
+                  onPointerUp={() => { dragKindRef.current = null; }}
+                  onPointerCancel={() => { dragKindRef.current = null; }}
+                  onPointerLeave={() => { dragKindRef.current = null; }}
+                >
+                  {previews[0]?.type?.startsWith('image/') && (
+                    <img src={previews[0].url} alt="Story preview" className="studio-story-live-media" style={{ filter: activeFilterCss }} />
+                  )}
+                  {previews[0]?.type?.startsWith('video/') && (
+                    <video src={previews[0].url} className="studio-story-live-media" muted autoPlay loop />
+                  )}
+                  {selectedMusic && (
+                    <div
+                      className="studio-story-live-music"
+                      style={{
+                        position: 'absolute',
+                        left: `${storyLayout.musicX}%`,
+                        top: `${storyLayout.musicY}%`,
+                        transform: 'translate(-50%, -50%)',
+                        cursor: 'grab',
+                        touchAction: 'none',
+                        userSelect: 'none'
+                      }}
+                      onPointerDown={(e) => { e.stopPropagation(); dragKindRef.current = 'music'; }}
+                    >
+                      🎵 {selectedMusic.title} — {selectedMusic.artist}
+                    </div>
+                  )}
+
+                  {editingStoryText ? (
+                    <textarea
+                      autoFocus
+                      value={content}
+                      onChange={(e) => setContent(e.target.value)}
+                      onBlur={() => setEditingStoryText(false)}
+                      placeholder="Type story text..."
+                      style={{
+                        position: 'absolute',
+                        left: `${storyLayout.textX}%`,
+                        top: `${storyLayout.textY}%`,
+                        transform: 'translate(-50%, -50%)',
+                        width: '84%',
+                        background: 'rgba(0,0,0,0.55)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.4)',
+                        borderRadius: '10px',
+                        padding: '8px',
+                        textAlign: 'center',
+                        fontSize: `${storyLayout.textSize}px`,
+                        zIndex: 5
+                      }}
+                    />
+                  ) : (
+                    <p
+                      className={`studio-story-live-text story-font-${storyFont}`}
+                      style={{
+                        position: 'absolute',
+                        left: `${storyLayout.textX}%`,
+                        top: `${storyLayout.textY}%`,
+                        transform: 'translate(-50%, -50%)',
+                        fontSize: `${storyLayout.textSize}px`,
+                        width: '84%',
+                        margin: 0,
+                        cursor: 'grab',
+                        touchAction: 'none',
+                        userSelect: 'none',
+                        zIndex: 4
+                      }}
+                      onPointerDown={(e) => { e.stopPropagation(); dragKindRef.current = 'text'; }}
+                      onDoubleClick={() => setEditingStoryText(true)}
+                      onClick={() => { if (!content) setEditingStoryText(true); }}
+                      title="Drag to move · Tap/Double-tap to edit"
+                    >
+                      {content || (previews.length ? 'Tap to add text...' : 'Tap to write Story text...')}
+                    </p>
+                  )}
+
+                  {storyPollQ.trim() && (
+                    <div
+                      className="studio-story-live-sticker"
+                      style={{
+                        position: 'absolute',
+                        left: `${storyLayout.stickerX}%`,
+                        top: `${storyLayout.stickerY}%`,
+                        transform: `translate(-50%, -50%) scale(${storyLayout.stickerScale})`,
+                        cursor: 'grab',
+                        touchAction: 'none',
+                        userSelect: 'none',
+                        zIndex: 4
+                      }}
+                      onPointerDown={(e) => { e.stopPropagation(); dragKindRef.current = 'sticker'; }}
+                    >
+                      📊 {storyPollQ}
+                    </div>
+                  )}
+                  {previews.length > 1 && (
+                    <span className="studio-story-slide-count">+{previews.length - 1} more slide(s)</span>
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px', fontSize: '0.78rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ minWidth: '72px' }}>Text Size</span>
+                    <input
+                      type="range"
+                      min="14"
+                      max="40"
+                      value={storyLayout.textSize}
+                      onChange={(e) => setStoryLayout((p) => ({ ...p, textSize: Number(e.target.value) }))}
+                      style={{ flex: 1 }}
+                    />
+                    <button type="button" className="btn-ghost btn-xs" onClick={() => setEditingStoryText((v) => !v)}>
+                      {editingStoryText ? 'Done' : 'Edit Text'}
+                    </button>
+                  </div>
+                  {storyPollQ.trim() && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ minWidth: '72px' }}>Sticker Size</span>
+                      <input
+                        type="range"
+                        min="0.7"
+                        max="1.4"
+                        step="0.05"
+                        value={storyLayout.stickerScale}
+                        onChange={(e) => setStoryLayout((p) => ({ ...p, stickerScale: Number(e.target.value) }))}
+                        style={{ flex: 1 }}
+                      />
+                    </div>
+                  )}
+                  <span className="muted-text" style={{ fontSize: '0.72rem' }}>
+                    Tip: Drag text, music, or sticker anywhere on the preview to position it.
+                  </span>
+                </div>
+              </>
             ) : (
               <div className="studio-post-live-card">
                 <div className="studio-post-live-meta">
