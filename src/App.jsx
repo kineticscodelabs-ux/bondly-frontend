@@ -137,6 +137,7 @@ function MainApp() {
   useEffect(() => {
     if (!user) return;
     loadNotifications();
+    const timer = setInterval(loadNotifications, 20000);
 
     apiRequest('/api/users/suggestions')
       .then((d) => setContacts(d.users || []))
@@ -149,6 +150,8 @@ function MainApp() {
         }
       })
       .catch(() => {});
+
+    return () => clearInterval(timer);
   }, [user?.id]);
 
   useEffect(() => {
@@ -398,7 +401,7 @@ function MainApp() {
           </button>
           <button
             className={`nav-tab ${page === 'notifications' ? 'active' : ''}`}
-            onClick={() => setPage('notifications')}
+            onClick={() => { setPage('notifications'); loadNotifications(); }}
             title="Notifications"
           >
             <Bell size={20} />
@@ -483,7 +486,7 @@ function MainApp() {
               </button>
               <button
                 className={`sidebar-item ${page === 'notifications' ? 'active' : ''}`}
-                onClick={() => setPage('notifications')}
+                onClick={() => { setPage('notifications'); loadNotifications(); }}
               >
                 <Bell size={20} />
                 <span>Notifications</span>
@@ -654,7 +657,7 @@ function MainApp() {
           <MessageCircle size={20} />
           <span>Chat</span>
         </button>
-        <button className={page === 'notifications' ? 'active' : ''} onClick={() => setPage('notifications')}>
+        <button className={page === 'notifications' ? 'active' : ''} onClick={() => { setPage('notifications'); loadNotifications(); }}>
           <Bell size={20} />
           <span>Alerts</span>
           {unreadNotifs > 0 && <span className="mobile-badge">{unreadNotifs}</span>}
