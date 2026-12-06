@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { encryptMessage, decryptMessage, isEncryptedPayload } from '../utils/e2ee';
 import {
   Phone,
   Video,
@@ -14,7 +15,11 @@ import {
   MoreVertical,
   Edit3,
   Trash2,
-  RotateCcw
+  RotateCcw,
+  Mic,
+  Square,
+  Lock,
+  Sparkles
 } from 'lucide-react';
 
 const MSG_EMOJIS = ['❤️', '👍', '😂', '😮', '🔥'];
@@ -32,6 +37,15 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [editText, setEditText] = useState('');
   const [forwardMsg, setForwardMsg] = useState(null);
   const [peerTyping, setPeerTyping] = useState(false);
+
+  // Phase 2: Voice Notes, E2EE Secret Chat, AI Smart Replies
+  const [recording, setRecording] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
+  const [e2eeEnabled, setE2eeEnabled] = useState(false);
+  const [e2eeKey, setE2eeKey] = useState('');
+  const [decryptedMap, setDecryptedMap] = useState({});
+  const [smartReplies, setSmartReplies] = useState([]);
 
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -67,6 +81,72 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, peerTyping]);
+
+  // Decrypt any E2EE messages when messages or key changes
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const next = {};
+      for (const m of messages) {
+        if (isEncryptedPayload(m.content)) {
+          next[m.id] = await decryptMessage(m.content, e2eeKey);
+        }
+      }
+      if (active) setDecryptedMap(next);
+    })();
+    return () => { active = false; };
+  }, [messages, e2eeKey]);
+
+  const handleSuggestReplies = async () => {
+    const lastPeerMsg = [...messages].reverse().find((m) => m.sender_id !== user.id && m.content);
+    const msgText = lastPeerMsg ? (decryptedMap[lastPeerMsg.id] || lastPeerMsg.content) : '';
+    try {
+      const d = await apiRequest('/api/ai/smart-replies', {
+        method: 'POST',
+        body: JSON.stringify({ message: msgText })
+      });
+      setSmartReplies(d.replies || []);
+    } catch {}
+  };
+
+  const toggleVoiceRecording = async () => {
+    if (!activeChatUser) return;
+    if (!recording) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mr = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        mr.ondataavailable = (e) => {
+          if (e.data.size > 0) audioChunksRef.current.push(e.data);
+        };
+        mr.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const formData = new FormData();
+          formData.append('media', blob, `voice-${Date.now()}.webm`);
+          formData.append('content', '🎤 Voice note');
+          try {
+            const data = await apiRequest(`/api/messages/${activeChatUser.id}`, {
+              method: 'POST',
+              body: formData
+            });
+            setMessages((prev) => [...prev, data.message]);
+            loadConversations();
+          } catch (err) {
+            alert(err.message);
+          }
+        };
+        mr.start();
+        mediaRecorderRef.current = mr;
+        setRecording(true);
+      } catch {
+        alert('Microphone access is required for voice notes.');
+      }
+    } else {
+      mediaRecorderRef.current?.stop();
+      setRecording(false);
+    }
+  };
 
   useEffect(() => {
     if (!socket) return;
@@ -136,7 +216,11 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     if (!activeChatUser || (!text.trim() && !mediaFile)) return;
     try {
       const formData = new FormData();
-      formData.append('content', text);
+      const outgoingText =
+        e2eeEnabled && e2eeKey.trim() && text.trim()
+          ? await encryptMessage(text.trim(), e2eeKey.trim())
+          : text;
+      formData.append('content', outgoingText);
       if (mediaFile) formData.append('media', mediaFile);
       if (replyTo) formData.append('replyToId', replyTo.id);
 
@@ -148,6 +232,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       setText('');
       setMediaFile(null);
       setReplyTo(null);
+      setSmartReplies([]);
       socket?.emit('typing:stop', { to: activeChatUser.id });
       loadConversations();
     } catch (err) {
@@ -299,6 +384,13 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
               <div className="chat-header-actions">
                 <button
+                  className={`icon-btn-circle ${e2eeEnabled ? 'active-icon-btn' : ''}`}
+                  title="Toggle E2EE Encrypted Chat"
+                  onClick={() => setE2eeEnabled(!e2eeEnabled)}
+                >
+                  <Lock size={16} />
+                </button>
+                <button
                   className="icon-btn-circle"
                   title="Voice Call"
                   onClick={() => onStartCall(activeChatUser, 'audio')}
@@ -321,6 +413,19 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 </button>
               </div>
             </div>
+
+            {e2eeEnabled && (
+              <div className="e2ee-bar">
+                <Lock size={14} />
+                <span>E2EE Secret Mode</span>
+                <input
+                  type="password"
+                  placeholder="Enter shared secret key..."
+                  value={e2eeKey}
+                  onChange={(e) => setE2eeKey(e.target.value)}
+                />
+              </div>
+            )}
 
             <div className="chat-messages">
               {messages.map((m) => {
@@ -368,9 +473,14 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                             {m.media_url && m.media_type === 'video' && (
                               <video src={mediaUrl(m.media_url)} controls className="chat-media" />
                             )}
+                            {m.media_url && m.media_type === 'audio' && (
+                              <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
+                            )}
                             {m.content && (
                               <p>
-                                {m.content}
+                                {isEncryptedPayload(m.content)
+                                  ? decryptedMap[m.id] || '🔒 Decrypting...'
+                                  : m.content}
                                 {m.edited_at && <span className="msg-edited-tag"> (edited)</span>}
                               </p>
                             )}
@@ -478,6 +588,24 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               </div>
             )}
 
+            {smartReplies.length > 0 && (
+              <div className="smart-replies-bar">
+                {smartReplies.map((sr) => (
+                  <button
+                    key={sr}
+                    type="button"
+                    className="smart-reply-chip"
+                    onClick={() => {
+                      setText(sr);
+                      setSmartReplies([]);
+                    }}
+                  >
+                    {sr}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <form className="chat-input-bar" onSubmit={handleSend}>
               <label className="icon-btn" title="Attach Photo or Video">
                 <Image size={20} />
@@ -488,9 +616,25 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                   onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
                 />
               </label>
+              <button
+                type="button"
+                className={`icon-btn ${recording ? 'recording-btn' : ''}`}
+                title={recording ? 'Stop & Send Voice Note' : 'Record Voice Note'}
+                onClick={toggleVoiceRecording}
+              >
+                {recording ? <Square size={17} /> : <Mic size={19} />}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                title="AI Smart Replies"
+                onClick={handleSuggestReplies}
+              >
+                <Sparkles size={18} />
+              </button>
               <input
                 type="text"
-                placeholder="Type a message..."
+                placeholder={recording ? 'Recording voice note...' : 'Type a message...'}
                 value={text}
                 onChange={(e) => handleTyping(e.target.value)}
               />

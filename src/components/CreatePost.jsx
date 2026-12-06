@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Image, Video, X, Send } from 'lucide-react';
+import { Image, Video, X, Send, Sparkles } from 'lucide-react';
 
 export default function CreatePost({ onPostCreated, defaultCategory = 'fragment' }) {
   const { user } = useAuth();
@@ -11,6 +11,21 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
   const [isVideo, setIsVideo] = useState(false);
   const [textCategory, setTextCategory] = useState(defaultCategory === 'post' ? 'post' : 'fragment');
   const [posting, setPosting] = useState(false);
+  const [generatingAi, setGeneratingAi] = useState(false);
+
+  const handleAiCaption = async () => {
+    setGeneratingAi(true);
+    try {
+      const kind = isVideo ? 'vibe' : mediaFile ? 'post' : textCategory;
+      const d = await apiRequest('/api/ai/caption', {
+        method: 'POST',
+        body: JSON.stringify({ topic: content, kind })
+      });
+      if (d.caption) setContent(d.caption);
+    } catch {} finally {
+      setGeneratingAi(false);
+    }
+  };
 
   const handleFileSelect = (e) => {
     const file = e.target.files?.[0];
@@ -109,14 +124,26 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
               </div>
             )}
           </div>
-          <button
-            type="submit"
-            className="btn-primary btn-sm"
-            disabled={posting || (!content.trim() && !mediaFile)}
-          >
-            <Send size={15} />
-            <span>{posting ? 'Posting...' : 'Post'}</span>
-          </button>
+          <div className="create-post-right-btns">
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={handleAiCaption}
+              disabled={generatingAi}
+              title="Generate caption with Bondly AI Copilot"
+            >
+              <Sparkles size={14} />
+              <span>{generatingAi ? 'Thinking...' : 'AI Caption'}</span>
+            </button>
+            <button
+              type="submit"
+              className="btn-primary btn-sm"
+              disabled={posting || (!content.trim() && !mediaFile)}
+            >
+              <Send size={15} />
+              <span>{posting ? 'Posting...' : 'Post'}</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

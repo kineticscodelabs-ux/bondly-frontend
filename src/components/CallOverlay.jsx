@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff } from 'lucide-react';
+import { Phone, PhoneOff, Video, VideoOff, Mic, MicOff, MonitorUp } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { apiRequest } from '../api';
 
-const ICE_SERVERS = {
+const DEFAULT_ICE = {
   iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
 };
 
@@ -10,8 +11,18 @@ export default function CallOverlay({ callState, setCallState }) {
   const { user, socket } = useAuth();
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [sharingScreen, setSharingScreen] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [mediaWarning, setMediaWarning] = useState('');
+  const iceConfigRef = useRef(DEFAULT_ICE);
+
+  useEffect(() => {
+    apiRequest('/api/analytics/ice-servers')
+      .then((d) => {
+        if (Array.isArray(d.iceServers)) iceConfigRef.current = { iceServers: d.iceServers };
+      })
+      .catch(() => {});
+  }, []);
 
   const pcRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -56,7 +67,7 @@ export default function CallOverlay({ callState, setCallState }) {
   };
 
   const createPeerConnection = (peerId) => {
-    const pc = new RTCPeerConnection(ICE_SERVERS);
+    const pc = new RTCPeerConnection(iceConfigRef.current);
     pcRef.current = pc;
 
     pc.onicecandidate = (e) => {
@@ -229,6 +240,37 @@ export default function CallOverlay({ callState, setCallState }) {
     });
   };
 
+  const toggleScreenShare = async () => {
+    if (!pcRef.current) return;
+    const sender = pcRef.current.getSenders().find((s) => s.track?.kind === 'video');
+    if (!sender) return;
+
+    if (!sharingScreen) {
+      try {
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenTrack = screenStream.getVideoTracks()[0];
+        await sender.replaceTrack(screenTrack);
+        if (localVideoRef.current) localVideoRef.current.srcObject = screenStream;
+        setSharingScreen(true);
+        screenTrack.onended = async () => {
+          const camTrack = localStreamRef.current?.getVideoTracks()[0];
+          if (camTrack) await sender.replaceTrack(camTrack);
+          if (localVideoRef.current && localStreamRef.current) {
+            localVideoRef.current.srcObject = localStreamRef.current;
+          }
+          setSharingScreen(false);
+        };
+      } catch {}
+    } else {
+      const camTrack = localStreamRef.current?.getVideoTracks()[0];
+      if (camTrack) await sender.replaceTrack(camTrack);
+      if (localVideoRef.current && localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+      setSharingScreen(false);
+    }
+  };
+
   const formatDuration = (s) => {
     const m = Math.floor(s / 60).toString().padStart(2, '0');
     const sec = (s % 60).toString().padStart(2, '0');
@@ -279,9 +321,18 @@ export default function CallOverlay({ callState, setCallState }) {
                 {muted ? <MicOff size={20} /> : <Mic size={20} />}
               </button>
               {callState.callType === 'video' && (
-                <button className={`call-btn ${camOff ? 'active' : ''}`} onClick={toggleCam}>
-                  {camOff ? <VideoOff size={20} /> : <Video size={20} />}
-                </button>
+                <>
+                  <button className={`call-btn ${camOff ? 'active' : ''}`} onClick={toggleCam}>
+                    {camOff ? <VideoOff size={20} /> : <Video size={20} />}
+                  </button>
+                  <button
+                    className={`call-btn ${sharingScreen ? 'active' : ''}`}
+                    onClick={toggleScreenShare}
+                    title="Share Screen"
+                  >
+                    <MonitorUp size={20} />
+                  </button>
+                </>
               )}
               <button className="call-btn decline" onClick={endCall}>
                 <PhoneOff size={22} />

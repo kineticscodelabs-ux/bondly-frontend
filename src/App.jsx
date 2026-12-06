@@ -9,6 +9,9 @@ import MessagesPage from './pages/MessagesPage';
 import NotificationsPage from './pages/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 import SettingsPage from './pages/SettingsPage';
+import LivePage from './pages/LivePage';
+import GroupsPage from './pages/GroupsPage';
+import AnalyticsPage from './pages/AnalyticsPage';
 import CallOverlay from './components/CallOverlay';
 import {
   Home,
@@ -25,7 +28,10 @@ import {
   Menu,
   Sun,
   Moon,
-  Monitor
+  Monitor,
+  Radio,
+  Users,
+  BarChart3
 } from 'lucide-react';
 
 function MainApp() {
@@ -312,6 +318,27 @@ function MainApp() {
                 {unreadNotifs > 0 && <span className="badge-count">{unreadNotifs}</span>}
               </button>
               <button
+                className={`sidebar-item ${page === 'live' ? 'active' : ''}`}
+                onClick={() => setPage('live')}
+              >
+                <Radio size={20} />
+                <span>Bondly Live</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'groups' ? 'active' : ''}`}
+                onClick={() => setPage('groups')}
+              >
+                <Users size={20} />
+                <span>Groups &amp; Polls</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'analytics' ? 'active' : ''}`}
+                onClick={() => setPage('analytics')}
+              >
+                <BarChart3 size={20} />
+                <span>Creator Analytics</span>
+              </button>
+              <button
                 className={`sidebar-item ${page === 'profile' && profileId === user.id ? 'active' : ''}`}
                 onClick={() => openProfile(user.id)}
               >
@@ -373,6 +400,9 @@ function MainApp() {
               onOpenProfile={openProfile}
             />
           )}
+          {page === 'live' && <LivePage />}
+          {page === 'groups' && <GroupsPage />}
+          {page === 'analytics' && <AnalyticsPage />}
           {page === 'settings' && (
             <SettingsPage
               themeMode={themeMode}
