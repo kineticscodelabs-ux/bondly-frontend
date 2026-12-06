@@ -136,26 +136,32 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
     setSubmitting(true);
     try {
       if (tab === 'story') {
-        const fd = new FormData();
-        if (files[0]) {
-          const baked = await bakeFilteredImage(files[0], activeFilterCss);
-          fd.append('media', baked);
+        const storyFiles = files.length > 0 ? files.slice(0, 4) : [null];
+        for (let idx = 0; idx < storyFiles.length; idx++) {
+          const f = storyFiles[idx];
+          const fd = new FormData();
+          if (f) {
+            const baked = f.type.startsWith('image/') ? await bakeFilteredImage(f, activeFilterCss) : f;
+            fd.append('media', baked);
+          }
+          const storyTxt = musicTag ? `${content} (${musicTag})`.trim() : content;
+          fd.append('textContent', storyTxt);
+          fd.append('bgColor', storyBg);
+          fd.append('audience', storyAudience);
+          if (idx === 0) {
+            if (storyPollQ.trim() && storyPollOpts.trim()) {
+              fd.append('stickerPollQ', storyPollQ.trim());
+              fd.append('stickerPollOpts', storyPollOpts.trim());
+            }
+            if (countdownLabel.trim()) {
+              fd.append('countdownLabel', countdownLabel.trim());
+              fd.append('countdownAt', String(Date.now() + 86400000));
+            }
+            if (linkUrl.trim()) fd.append('linkUrl', linkUrl.trim());
+          }
+          if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
+          await apiRequest('/api/stories', { method: 'POST', body: fd });
         }
-        const storyTxt = musicTag ? `${content} (${musicTag})`.trim() : content;
-        fd.append('textContent', storyTxt);
-        fd.append('bgColor', storyBg);
-        fd.append('audience', storyAudience);
-        if (storyPollQ.trim() && storyPollOpts.trim()) {
-          fd.append('stickerPollQ', storyPollQ.trim());
-          fd.append('stickerPollOpts', storyPollOpts.trim());
-        }
-        if (countdownLabel.trim()) {
-          fd.append('countdownLabel', countdownLabel.trim());
-          fd.append('countdownAt', String(Date.now() + 86400000));
-        }
-        if (linkUrl.trim()) fd.append('linkUrl', linkUrl.trim());
-        if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
-        await apiRequest('/api/stories', { method: 'POST', body: fd });
         resetAll();
         onCreated?.('story');
         onClose();
@@ -406,8 +412,8 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           {tab === 'story' && (
             <>
               <label className="upload-label">
-                <Image size={16} /> {files[0] ? files[0].name : 'Optional Photo/Video (with Filters) or Gradient'}
-                <input type="file" accept="image/*,video/*" hidden onChange={handleFiles} />
+                <Image size={16} /> {files.length > 0 ? `${files.length} file(s) selected` : 'Add 1–4 Photos / Video to Story (with Filters)'}
+                <input type="file" accept="image/*,video/*" multiple hidden onChange={handleFiles} />
               </label>
               <div className="gradient-picker">
                 {STORY_GRADIENTS.map((g) => (
@@ -479,6 +485,61 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
               <button type="button" className="btn-secondary btn-sm" onClick={() => setShowMusicPicker(true)}>
                 <Music size={14} /> Add Song / 30s Music Clip
               </button>
+            )}
+          </div>
+
+          {/* Live Visual Preview Card */}
+          <div className="studio-live-preview-wrap">
+            <span className="studio-preview-badge">👁️ Live {tab.charAt(0).toUpperCase() + tab.slice(1)} Preview</span>
+            {tab === 'story' ? (
+              <div
+                className="studio-story-live-card"
+                style={{ background: previews[0] ? '#0f172a' : storyBg }}
+              >
+                {previews[0]?.type?.startsWith('image/') && (
+                  <img src={previews[0].url} alt="Story preview" className="studio-story-live-media" style={{ filter: activeFilterCss }} />
+                )}
+                {previews[0]?.type?.startsWith('video/') && (
+                  <video src={previews[0].url} className="studio-story-live-media" muted autoPlay loop />
+                )}
+                {selectedMusic && (
+                  <div className="studio-story-live-music">🎵 {selectedMusic.title} — {selectedMusic.artist}</div>
+                )}
+                <p className={`studio-story-live-text story-font-${storyFont}`}>
+                  {content || (previews.length ? '' : 'Your Story text appears here...')}
+                </p>
+                {storyPollQ.trim() && (
+                  <div className="studio-story-live-sticker">📊 {storyPollQ}</div>
+                )}
+                {previews.length > 1 && (
+                  <span className="studio-story-slide-count">+{previews.length - 1} more slide(s)</span>
+                )}
+              </div>
+            ) : (
+              <div className="studio-post-live-card">
+                <div className="studio-post-live-meta">
+                  <span className={`category-tag tag-${tab}`}>{tab}</span>
+                  {feeling && <span>{feeling}</span>}
+                  {locationTag && <span>· 📍 {locationTag}</span>}
+                </div>
+                {selectedMusic && (
+                  <div className="post-music-pill" style={{ marginBottom: '6px' }}>
+                    <Music size={13} /> <strong>{selectedMusic.title}</strong> · <span>{selectedMusic.artist}</span>
+                  </div>
+                )}
+                <p className="studio-post-live-text">{content || 'Your caption preview...'}</p>
+                {previews.length > 0 && (
+                  <div className={`studio-preview-grid count-${Math.min(previews.length, 4)}`} style={{ marginTop: '6px' }}>
+                    {previews.map((p, idx) =>
+                      p.type.startsWith('video/') ? (
+                        <video key={idx} src={p.url} className="preview-media" muted />
+                      ) : (
+                        <img key={idx} src={p.url} alt="" style={{ filter: activeFilterCss }} />
+                      )
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

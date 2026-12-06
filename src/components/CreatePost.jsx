@@ -7,8 +7,8 @@ import MusicPickerModal from './MusicPickerModal';
 export default function CreatePost({ onPostCreated, defaultCategory = 'fragment' }) {
   const { user } = useAuth();
   const [content, setContent] = useState('');
-  const [mediaFile, setMediaFile] = useState(null);
-  const [mediaPreview, setMediaPreview] = useState('');
+  const [mediaFiles, setMediaFiles] = useState([]);
+  const [mediaPreviews, setMediaPreviews] = useState([]);
   const [isVideo, setIsVideo] = useState(false);
   const [textCategory, setTextCategory] = useState(defaultCategory === 'post' ? 'post' : 'fragment');
   const [posting, setPosting] = useState(false);
@@ -23,7 +23,7 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
   const handleAiCaption = async () => {
     setGeneratingAi(true);
     try {
-      const kind = isVideo ? 'vibe' : mediaFile ? 'post' : textCategory;
+      const kind = isVideo ? 'vibe' : mediaFiles.length > 0 ? 'post' : textCategory;
       const d = await apiRequest('/api/ai/caption', {
         method: 'POST',
         body: JSON.stringify({ topic: content, kind })
@@ -35,28 +35,31 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
   };
 
   const handleFileSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setMediaFile(file);
-    setIsVideo(file.type.startsWith('video/'));
-    setMediaPreview(URL.createObjectURL(file));
+    const selected = Array.from(e.target.files || []).slice(0, 6);
+    if (selected.length === 0) return;
+    setMediaFiles(selected);
+    setIsVideo(selected.length === 1 && selected[0].type.startsWith('video/'));
+    setMediaPreviews(selected.map((f) => ({ url: URL.createObjectURL(f), type: f.type })));
   };
 
   const clearMedia = () => {
-    setMediaFile(null);
-    setMediaPreview('');
+    setMediaFiles([]);
+    setMediaPreviews([]);
     setIsVideo(false);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!content.trim() && !mediaFile) return;
+    if (!content.trim() && mediaFiles.length === 0) return;
     setPosting(true);
     try {
       const formData = new FormData();
       formData.append('content', content);
-      if (mediaFile) {
-        formData.append('media', mediaFile);
+      if (mediaFiles.length > 1) {
+        mediaFiles.forEach((f) => formData.append('mediaFiles', f));
+        formData.append('category', 'post');
+      } else if (mediaFiles[0]) {
+        formData.append('media', mediaFiles[0]);
       } else {
         formData.append('category', textCategory);
       }
@@ -108,15 +111,21 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
           />
         </div>
 
-        {mediaPreview && (
+        {mediaPreviews.length > 0 && (
           <div className="media-preview-box">
             <button type="button" className="remove-media-btn" onClick={clearMedia}>
               <X size={16} />
             </button>
             {isVideo ? (
-              <video src={mediaPreview} controls className="preview-media" />
+              <video src={mediaPreviews[0].url} controls className="preview-media" />
+            ) : mediaPreviews.length === 1 ? (
+              <img src={mediaPreviews[0].url} alt="Upload preview" className="preview-media" />
             ) : (
-              <img src={mediaPreview} alt="Upload preview" className="preview-media" />
+              <div className={`studio-preview-grid count-${Math.min(mediaPreviews.length, 4)}`}>
+                {mediaPreviews.map((p, idx) => (
+                  <img key={idx} src={p.url} alt={`Upload ${idx + 1}`} />
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -125,8 +134,8 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
           <div className="upload-buttons">
             <label className="upload-chip">
               <Image size={18} className="text-green" />
-              <span>Photo</span>
-              <input type="file" accept="image/*" hidden onChange={handleFileSelect} />
+              <span>Photos (1–6)</span>
+              <input type="file" accept="image/*" multiple hidden onChange={handleFileSelect} />
             </label>
             <label className="upload-chip">
               <Video size={18} className="text-red" />
@@ -137,7 +146,7 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
               <Music size={18} style={{ color: '#8b5cf6' }} />
               <span>{selectedMusic ? 'Change Song' : 'Music'}</span>
             </button>
-            {!mediaFile && (
+            {mediaFiles.length === 0 && (
               <div className="category-toggle-pill" title="Choose whether text goes to Fragments or Posts">
                 <button
                   type="button"
@@ -178,7 +187,7 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
             <button
               type="submit"
               className="btn-primary btn-sm"
-              disabled={posting || (!content.trim() && !mediaFile)}
+              disabled={posting || (!content.trim() && mediaFiles.length === 0)}
             >
               <Send size={15} />
               <span>{posting ? 'Posting...' : 'Post'}</span>

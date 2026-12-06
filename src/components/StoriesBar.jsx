@@ -48,7 +48,7 @@ export default function StoriesBar({ onOpenProfile }) {
   const currentGroup = activeGroupIdx !== null ? storyGroups[activeGroupIdx] : null;
   const currentStory = currentGroup ? currentGroup.stories[activeStoryIdx] : null;
   const storyDurationMs = currentStory?.music?.audioUrl
-    ? Math.max(6000, Math.min(30000, Number(currentStory.music.clipDuration || 30) * 1000))
+    ? Math.max(6000, Math.min(60000, Number(currentStory.music.clipDuration || 30) * 1000))
     : 6000;
 
   useEffect(() => {
@@ -69,7 +69,7 @@ export default function StoriesBar({ onOpenProfile }) {
 
     if (!currentStory?.music?.audioUrl) return;
     const start = Number(currentStory.music.startSec || 0);
-    const clipLen = Math.min(30, Number(currentStory.music.clipDuration || 30));
+    const clipLen = Math.min(60, Number(currentStory.music.clipDuration || 30));
     const audio = new Audio(currentStory.music.audioUrl);
 
     audio.addEventListener('loadedmetadata', () => {

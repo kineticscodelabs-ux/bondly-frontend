@@ -8,21 +8,26 @@ const formatSec = (s) => {
   return `${m}:${rem}`;
 };
 
+const DURATION_OPTIONS = [15, 30, 45, 60];
+
 export default function MusicPickerModal({ onClose, onSelect }) {
-  const [source, setSource] = useState('itunes'); // 'itunes' | 'audius'
-  const [query, setQuery] = useState('arijit singh');
+  const [source, setSource] = useState('audius'); // default to full songs so user can trim anywhere
+  const [query, setQuery] = useState('lofi chill');
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
   const [startSec, setStartSec] = useState(0);
+  const [clipDuration, setClipDuration] = useState(30);
   const [currentPlaySec, setCurrentPlaySec] = useState(0);
   const [playingId, setPlayingId] = useState(null);
   const [lyrics, setLyrics] = useState('');
+
   const audioRef = useRef(null);
   const startSecRef = useRef(0);
+  const clipDurationRef = useRef(30);
 
   const searchTracks = async (q = query, src = source) => {
-    const clean = q.trim() || (src === 'itunes' ? 'trending hindi' : 'lofi chill');
+    const clean = q.trim() || (src === 'itunes' ? 'arijit singh' : 'lofi chill');
     setLoading(true);
     try {
       if (src === 'itunes') {
@@ -79,6 +84,13 @@ export default function MusicPickerModal({ onClose, onSelect }) {
     setPlayingId(null);
   };
 
+  const applySeek = (audio, target) => {
+    if (!audio || target <= 0) return;
+    try {
+      audio.currentTime = target;
+    } catch {}
+  };
+
   const togglePlayTrack = (track, customStart = 0) => {
     if (playingId === track.id) {
       stopAudio();
@@ -86,18 +98,22 @@ export default function MusicPickerModal({ onClose, onSelect }) {
     }
     stopAudio();
     startSecRef.current = customStart;
+
     const audio = new Audio(track.audioUrl);
-    audio.addEventListener('loadedmetadata', () => {
-      const target = startSecRef.current;
-      if (target > 0 && (!audio.duration || target < audio.duration)) {
-        audio.currentTime = target;
-      }
-    });
+    audio.preload = 'auto';
+
+    const seekOnReady = () => {
+      applySeek(audio, startSecRef.current);
+    };
+    audio.addEventListener('loadedmetadata', seekOnReady, { once: true });
+    audio.addEventListener('canplay', seekOnReady, { once: true });
+
     audio.ontimeupdate = () => {
       setCurrentPlaySec(Math.floor(audio.currentTime));
       const s = startSecRef.current;
-      if (audio.currentTime >= s + 30) {
-        audio.currentTime = s;
+      const len = clipDurationRef.current;
+      if (audio.currentTime >= s + len) {
+        applySeek(audio, s);
       }
     };
     audio.onended = () => setPlayingId(null);
@@ -108,12 +124,16 @@ export default function MusicPickerModal({ onClose, onSelect }) {
 
   const handlePickTrack = async (track) => {
     setSelected(track);
-    setStartSec(0);
-    startSecRef.current = 0;
-    setCurrentPlaySec(0);
+    const defaultStart = track.durationSec > 60 ? 30 : 0;
+    const defaultDur = Math.min(30, track.durationSec);
+    setStartSec(defaultStart);
+    startSecRef.current = defaultStart;
+    setClipDuration(defaultDur);
+    clipDurationRef.current = defaultDur;
+    setCurrentPlaySec(defaultStart);
     setLyrics('');
-    togglePlayTrack(track, 0);
-    // Optional LrcLib lyrics lookup
+    togglePlayTrack(track, defaultStart);
+
     try {
       const lRes = await fetch(
         `https://lrclib.net/api/search?q=${encodeURIComponent(`${track.title} ${track.artist}`)}`
@@ -127,19 +147,30 @@ export default function MusicPickerModal({ onClose, onSelect }) {
   };
 
   const handleStartSecChange = (val) => {
-    const maxS = selected ? Math.max(0, selected.durationSec - 15) : 0;
+    if (!selected) return;
+    const maxS = Math.max(0, selected.durationSec - Math.min(15, clipDuration));
     const next = Math.max(0, Math.min(maxS, Number(val)));
     setStartSec(next);
     startSecRef.current = next;
     setCurrentPlaySec(next);
-    if (audioRef.current && selected) {
-      try {
-        audioRef.current.currentTime = next;
-      } catch {}
+    if (audioRef.current) {
+      applySeek(audioRef.current, next);
       if (playingId !== selected.id) {
         audioRef.current.play?.().catch(() => {});
         setPlayingId(selected.id);
       }
+    }
+  };
+
+  const handleDurationChange = (dur) => {
+    if (!selected) return;
+    const clamped = Math.min(dur, selected.durationSec);
+    setClipDuration(clamped);
+    clipDurationRef.current = clamped;
+    if (startSec + clamped > selected.durationSec) {
+      const adjusted = Math.max(0, selected.durationSec - clamped);
+      setStartSec(adjusted);
+      startSecRef.current = adjusted;
     }
   };
 
@@ -152,19 +183,22 @@ export default function MusicPickerModal({ onClose, onSelect }) {
       coverUrl: selected.coverUrl,
       audioUrl: selected.audioUrl,
       startSec,
-      clipDuration: Math.min(30, selected.durationSec - startSec),
+      clipDuration: Math.min(clipDuration, selected.durationSec - startSec),
       source: selected.source,
       lyrics
     });
   };
 
-  const maxStart = selected ? Math.max(0, selected.durationSec - 15) : 0;
+  const maxStart = selected ? Math.max(0, selected.durationSec - Math.min(15, clipDuration)) : 0;
+  const endSec = selected ? Math.min(selected.durationSec, startSec + clipDuration) : 0;
+  const winLeftPct = selected && selected.durationSec > 0 ? (startSec / selected.durationSec) * 100 : 0;
+  const winWidthPct = selected && selected.durationSec > 0 ? ((endSec - startSec) / selected.durationSec) * 100 : 100;
 
   return (
     <div className="modal-overlay" onClick={() => { stopAudio(); onClose(); }}>
       <div className="modal-card music-modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3><Music size={18} /> Add Music (30s Clip)</h3>
+          <h3><Music size={18} /> Add Music (0–60s Clip)</h3>
           <button type="button" className="icon-btn" onClick={() => { stopAudio(); onClose(); }}>
             <X size={18} />
           </button>
@@ -174,17 +208,17 @@ export default function MusicPickerModal({ onClose, onSelect }) {
           <div className="filter-tabs" style={{ marginBottom: '10px' }}>
             <button
               type="button"
+              className={`filter-tab ${source === 'audius' ? 'active' : ''}`}
+              onClick={() => { stopAudio(); setSource('audius'); setQuery('lofi chill'); }}
+            >
+              ✂️ Full Songs (Trim Anywhere)
+            </button>
+            <button
+              type="button"
               className={`filter-tab ${source === 'itunes' ? 'active' : ''}`}
               onClick={() => { stopAudio(); setSource('itunes'); setQuery('arijit singh'); }}
             >
               🎵 Famous Songs (30s)
-            </button>
-            <button
-              type="button"
-              className={`filter-tab ${source === 'audius' ? 'active' : ''}`}
-              onClick={() => { stopAudio(); setSource('audius'); setQuery('lofi chill'); }}
-            >
-              ✂️ Full Songs + 30s Trimmer
             </button>
           </div>
 
@@ -248,24 +282,50 @@ export default function MusicPickerModal({ onClose, onSelect }) {
             <div className="music-trimmer-box">
               <div className="music-trimmer-header">
                 <span>
-                  <Scissors size={14} /> Trim 30s Clip:{' '}
-                  <strong>{formatSec(startSec)} – {formatSec(Math.min(selected.durationSec, startSec + 30))}</strong>
+                  <Scissors size={14} /> Selected Window:{' '}
+                  <strong>{formatSec(startSec)} – {formatSec(endSec)}</strong> ({endSec - startSec}s)
                 </span>
                 <span className="muted">
-                  Playing {formatSec(currentPlaySec)} / {formatSec(selected.durationSec)}
+                  ▶ {formatSec(currentPlaySec)} / {formatSec(selected.durationSec)}
                 </span>
               </div>
+
+              {/* Visual Full-Song Timeline showing selected window */}
+              <div className="music-timeline-track">
+                <div
+                  className="music-timeline-window"
+                  style={{ left: `${winLeftPct}%`, width: `${Math.max(4, winWidthPct)}%` }}
+                />
+              </div>
+
               {maxStart > 0 && (
-                <>
-                  <input
-                    type="range"
-                    min="0"
-                    max={maxStart}
-                    step="1"
-                    value={startSec}
-                    onChange={(e) => handleStartSecChange(e.target.value)}
-                    className="music-trim-slider"
-                  />
+                <input
+                  type="range"
+                  min="0"
+                  max={maxStart}
+                  step="1"
+                  value={startSec}
+                  onChange={(e) => handleStartSecChange(e.target.value)}
+                  className="music-trim-slider"
+                />
+              )}
+
+              <div className="music-trimmer-controls">
+                <div className="ml-mood-pills">
+                  <span className="muted" style={{ fontSize: '0.74rem', alignSelf: 'center' }}>Length:</span>
+                  {DURATION_OPTIONS.filter((d) => d <= selected.durationSec || d === 15).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`ml-mood-pill ${clipDuration === d ? 'active' : ''}`}
+                      onClick={() => handleDurationChange(d)}
+                    >
+                      {d}s
+                    </button>
+                  ))}
+                </div>
+
+                {maxStart > 0 && (
                   <div className="ml-mood-pills">
                     <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(startSec - 15)}>
                       -15s
@@ -273,22 +333,19 @@ export default function MusicPickerModal({ onClose, onSelect }) {
                     <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(startSec + 15)}>
                       +15s
                     </button>
-                    {[0, 30, 60, 90].filter((t) => t <= maxStart).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className={`ml-mood-pill ${startSec === t ? 'active' : ''}`}
-                        onClick={() => handleStartSecChange(t)}
-                      >
-                        {formatSec(t)}
-                      </button>
-                    ))}
+                    <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(Math.floor(selected.durationSec * 0.35))}>
+                      Chorus
+                    </button>
+                    <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(Math.floor(selected.durationSec * 0.6))}>
+                      Drop
+                    </button>
                   </div>
-                </>
-              )}
+                )}
+              </div>
+
               {lyrics && <p className="music-lyrics-preview">🎤 {lyrics}</p>}
               <button type="button" className="btn-primary btn-full" onClick={handleConfirm}>
-                <Check size={16} /> Attach &quot;{selected.title}&quot; ({formatSec(startSec)}–{formatSec(Math.min(selected.durationSec, startSec + 30))})
+                <Check size={16} /> Attach &quot;{selected.title}&quot; ({formatSec(startSec)}–{formatSec(endSec)})
               </button>
             </div>
           )}

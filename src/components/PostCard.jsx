@@ -75,15 +75,16 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       return;
     }
     const start = Number(post.music.startSec || 0);
+    const clipLen = Math.min(60, Number(post.music.clipDuration || 30));
     if (!musicAudioRef.current) {
       const a = new Audio(post.music.audioUrl);
       a.ontimeupdate = () => {
-        if (a.currentTime >= start + 30) a.currentTime = start;
+        if (a.currentTime >= start + clipLen) a.currentTime = start;
       };
       a.onended = () => setMusicPlaying(false);
       musicAudioRef.current = a;
     }
-    if (musicAudioRef.current.currentTime < start || musicAudioRef.current.currentTime >= start + 30) {
+    if (musicAudioRef.current.currentTime < start || musicAudioRef.current.currentTime >= start + clipLen) {
       musicAudioRef.current.currentTime = start;
     }
     musicAudioRef.current.play().catch(() => {});
