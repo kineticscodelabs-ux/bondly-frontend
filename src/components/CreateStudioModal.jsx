@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api';
 import { INSTAGRAM_FILTERS, buildFilterString, bakeFilteredImage } from '../utils/imageFilters';
 import GifPicker from './GifPicker';
@@ -39,8 +39,14 @@ const STORY_FONTS = [
 
 const MUSIC_TAGS = ['', '🎧 Lo-Fi Chill', '🔥 Party Beats', '🎹 Acoustic', '🚀 Deep Focus'];
 
-export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }) {
-  const [tab, setTab] = useState('post'); // 'post' | 'fragment' | 'vibe' | 'story'
+export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, initialTab = 'post' }) {
+  const [tab, setTab] = useState(initialTab); // 'post' | 'fragment' | 'vibe' | 'story'
+
+  useEffect(() => {
+    if (open && initialTab) {
+      setTab(initialTab);
+    }
+  }, [open, initialTab]);
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
@@ -237,7 +243,10 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
       const d = await apiRequest('/api/posts', { method: 'POST', body: fd });
       resetAll();
       if (d.scheduled) alert('Time Capsule scheduled!');
-      else onCreated?.(d.post);
+      else {
+        window.dispatchEvent(new CustomEvent('bondly:post-created', { detail: d.post }));
+        onCreated?.(d.post);
+      }
       onClose();
     } catch (err) {
       alert(err.message);

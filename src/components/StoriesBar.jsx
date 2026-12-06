@@ -231,7 +231,10 @@ export default function StoriesBar({ onOpenProfile }) {
   return (
     <>
       <div className="stories-bar">
-        <button className="story-card story-create-card" onClick={() => setShowCreate(true)}>
+        <button
+          className="story-card story-create-card"
+          onClick={() => window.dispatchEvent(new CustomEvent('bondly:open-studio', { detail: { tab: 'story' } }))}
+        >
           <div className="story-create-img-wrap">
             <img src={user?.avatar} alt={user?.name} />
             <div className="story-create-plus">

@@ -81,8 +81,15 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
         return [newPost, ...prev];
       });
     };
+    const onPostCreated = (e) => {
+      if (e.detail) onNewPost(e.detail);
+    };
+    window.addEventListener('bondly:post-created', onPostCreated);
     socket.on('post:new', onNewPost);
-    return () => socket.off('post:new', onNewPost);
+    return () => {
+      window.removeEventListener('bondly:post-created', onPostCreated);
+      socket.off('post:new', onNewPost);
+    };
   }, [socket, category]);
 
   return (

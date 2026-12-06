@@ -85,7 +85,15 @@ function MainApp() {
       }
     } catch {}
   }, [callState?.status, callState?.peer?.id, callState?.callType]);
-  const [showStudio, setShowStudio] = useState(false);
+  const [studioTab, setStudioTab] = useState(null);
+
+  useEffect(() => {
+    const onOpenStudio = (e) => {
+      setStudioTab(e.detail?.tab || 'post');
+    };
+    window.addEventListener('bondly:open-studio', onOpenStudio);
+    return () => window.removeEventListener('bondly:open-studio', onOpenStudio);
+  }, []);
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('bondly_theme') || 'system');
 
   useEffect(() => {
@@ -401,7 +409,7 @@ function MainApp() {
         <div className="topbar-right">
           <button
             className="btn-primary btn-sm"
-            onClick={() => setShowStudio(true)}
+            onClick={() => setStudioTab('post')}
             title="Open Bondly Create Studio"
           >
             <PlusSquare size={16} /> <span className="hide-xs">Create</span>
@@ -483,7 +491,7 @@ function MainApp() {
               </button>
               <button
                 className="sidebar-item"
-                onClick={() => setShowStudio(true)}
+                onClick={() => setStudioTab('post')}
               >
                 <PlusSquare size={20} />
                 <span>Create Studio</span>
@@ -659,8 +667,9 @@ function MainApp() {
 
       <CallOverlay callState={callState} setCallState={setCallState} />
       <CreateStudioModal
-        open={showStudio}
-        onClose={() => setShowStudio(false)}
+        open={Boolean(studioTab)}
+        initialTab={studioTab || 'post'}
+        onClose={() => setStudioTab(null)}
         onCreated={() => setPage('feed')}
         onGoLive={() => setPage('live')}
       />
