@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
-import { Film, Upload, X, Flame, Clock } from 'lucide-react';
+import { Film, Upload, X, Flame, Clock, Sparkles } from 'lucide-react';
 
 export default function VibesPage({ onOpenProfile }) {
   const { socket } = useAuth();
   const [vibes, setVibes] = useState([]);
-  const [sort, setSort] = useState('latest');
+  const [sort, setSort] = useState('for_you');
   const [loading, setLoading] = useState(true);
 
   const [showUpload, setShowUpload] = useState(false);
@@ -87,6 +87,12 @@ export default function VibesPage({ onOpenProfile }) {
         </div>
 
         <div className="sort-pills">
+          <button
+            className={`sort-pill ${sort === 'for_you' ? 'active' : ''}`}
+            onClick={() => setSort('for_you')}
+          >
+            <Sparkles size={14} /> For You (AI)
+          </button>
           <button
             className={`sort-pill ${sort === 'latest' ? 'active' : ''}`}
             onClick={() => setSort('latest')}

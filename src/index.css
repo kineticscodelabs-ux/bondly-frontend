@@ -2704,3 +2704,153 @@ input:focus, textarea:focus {
     border-radius: 999px;
   }
 }
+
+/* Real-time ML Mood, Dopamine & Analytics UI */
+.ml-mood-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.ml-mood-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.ml-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+.ml-guard-chip {
+  color: #10b981;
+  font-weight: 600;
+}
+.ml-mood-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ml-mood-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ml-mood-pill:hover {
+  border-color: var(--primary);
+}
+.ml-mood-pill.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.ml-reason-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  width: fit-content;
+}
+.ml-reason-pill.guard {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+.ml-dismissed-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+.ml-compat-badge {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+}
+.ml-notif-tier.tier-high {
+  color: #ef4444;
+  font-weight: 700;
+}
+.ml-notif-tier.tier-normal {
+  color: var(--primary);
+  font-weight: 600;
+}
+.ml-inline-tag {
+  color: var(--primary);
+  font-weight: 600;
+}
+.ml-coach-card {
+  border-left: 4px solid var(--primary);
+}
+.ml-coach-text {
+  margin-top: 6px;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.ml-format-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.ml-hourly-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 110px;
+  padding-top: 10px;
+}
+.ml-hour-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  position: relative;
+}
+.ml-hour-bar {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, var(--primary), #8b5cf6);
+  min-height: 4px;
+}
+.ml-hour-lbl {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.ml-dna-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ml-dna-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}

@@ -1,26 +1,55 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { fetchMlProfile, updateMlPreferences, onMlProfileUpdate } from '../utils/telemetry';
 import StoriesBar from '../components/StoriesBar';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
-import { Flame, Clock, SlidersHorizontal } from 'lucide-react';
+import { Flame, Clock, SlidersHorizontal, Sparkles } from 'lucide-react';
+
+const MOOD_OPTIONS = [
+  { id: 'auto', label: '✨ Auto AI' },
+  { id: 'chill', label: '☕ Chill' },
+  { id: 'hyped', label: '🔥 Hyped' },
+  { id: 'funny', label: '😂 Funny' },
+  { id: 'deep', label: '🌙 Deep' },
+  { id: 'focus', label: '🎯 Focus' },
+  { id: 'inspire', label: '🌟 Inspire' }
+];
 
 export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   const { socket } = useAuth();
   const [posts, setPosts] = useState([]);
   const [category, setCategory] = useState(forcedCategory || 'all');
-  const [sort, setSort] = useState('latest');
+  const [sort, setSort] = useState('for_you');
+  const [mlProfile, setMlProfile] = useState(null);
+  const [activeMood, setActiveMood] = useState('auto');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setCategory(forcedCategory || 'all');
   }, [forcedCategory]);
 
-  const loadFeed = async (cat = category, s = sort) => {
+  useEffect(() => {
+    fetchMlProfile()
+      .then((p) => {
+        if (p) {
+          setMlProfile(p);
+          setActiveMood(p.activeMood || 'auto');
+        }
+      })
+      .catch(() => {});
+    return onMlProfileUpdate((p) => {
+      setMlProfile(p);
+      if (p?.activeMood) setActiveMood(p.activeMood);
+    });
+  }, []);
+
+  const loadFeed = async (cat = category, s = sort, mood = activeMood) => {
     setLoading(true);
     try {
-      const data = await apiRequest(`/api/posts/feed?category=${cat}&sort=${s}`);
+      const moodParam = mood && mood !== 'auto' ? `&mood=${mood}` : '';
+      const data = await apiRequest(`/api/posts/feed?category=${cat}&sort=${s}${moodParam}`);
       setPosts(data.posts || []);
     } catch (err) {
       console.error(err);
@@ -30,8 +59,15 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   };
 
   useEffect(() => {
-    loadFeed(category, sort);
-  }, [category, sort]);
+    loadFeed(category, sort, activeMood);
+  }, [category, sort, activeMood]);
+
+  const handleMoodSelect = async (moodId) => {
+    setActiveMood(moodId);
+    try {
+      await updateMlPreferences({ activeMood: moodId });
+    } catch {}
+  };
 
   useEffect(() => {
     if (!socket) return;
@@ -88,6 +124,13 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
 
         <div className="sort-pills">
           <button
+            className={`sort-pill ${sort === 'for_you' ? 'active' : ''}`}
+            onClick={() => setSort('for_you')}
+            title="Real-time ML personalized feed"
+          >
+            <Sparkles size={14} /> For You
+          </button>
+          <button
             className={`sort-pill ${sort === 'latest' ? 'active' : ''}`}
             onClick={() => setSort('latest')}
           >
@@ -106,6 +149,30 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
           >
             <SlidersHorizontal size={14} /> Custom Mix
           </button>
+        </div>
+      </div>
+
+      <div className="card ml-mood-bar">
+        <div className="ml-mood-status">
+          <span className="ml-live-dot" />
+          <span>
+            Live Mood: <strong>{mlProfile?.effectiveMood || 'chill'}</strong>
+            {mlProfile?.doomScrollDetected && (
+              <span className="ml-guard-chip"> · 🛡️ Mindful Dopamine Guard</span>
+            )}
+          </span>
+        </div>
+        <div className="ml-mood-pills">
+          {MOOD_OPTIONS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`ml-mood-pill ${activeMood === m.id ? 'active' : ''}`}
+              onClick={() => handleMoodSelect(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 

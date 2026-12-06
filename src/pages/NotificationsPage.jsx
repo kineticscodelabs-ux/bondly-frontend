@@ -32,7 +32,14 @@ export default function NotificationsPage({ notifications, onMarkRead, onMarkAll
               <img src={n.actor?.avatar} alt={n.actor?.name} className="avatar-md" />
               <div className="notification-content">
                 <p>{n.message}</p>
-                <span>{formatTimeAgo(n.created_at)}</span>
+                <span>
+                  {formatTimeAgo(n.created_at)}
+                  {n.priorityReason && (
+                    <span className={`ml-notif-tier tier-${n.priorityTier || 'normal'}`}>
+                      {' '}· {n.priorityTier === 'high' ? '🔥 ' : ''}{n.priorityReason}
+                    </span>
+                  )}
+                </span>
               </div>
               {!n.is_read && <span className="unread-dot" />}
             </div>

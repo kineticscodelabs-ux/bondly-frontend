@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
+import { trackEvent } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import { Users, Plus, Send, BarChart2, X } from 'lucide-react';
 
@@ -148,7 +149,15 @@ export default function GroupsPage() {
             <button
               key={g.id}
               className={`filter-tab ${activeGroup?.id === g.id ? 'active' : ''}`}
-              onClick={() => setActiveGroup(g)}
+              onClick={() => {
+                setActiveGroup(g);
+                trackEvent({
+                  event_type: 'group_join',
+                  entity_type: 'group',
+                  entity_id: g.id,
+                  metadata: { text: `${g.name} ${g.description || ''}`, topics: g.topics, mood: g.mood }
+                });
+              }}
             >
               {g.name} ({g.memberCount})
             </button>
@@ -161,7 +170,10 @@ export default function GroupsPage() {
           <div className="chat-header">
             <div>
               <h4>{activeGroup.name}</h4>
-              <span className="muted">{activeGroup.description || 'Community Room'}</span>
+              <span className="muted">
+                {activeGroup.description || 'Community Room'}
+                {activeGroup.matchReason && <span className="ml-inline-tag"> · ✨ {activeGroup.matchReason}</span>}
+              </span>
             </div>
             <button className="btn-secondary btn-sm" onClick={() => setShowPoll(true)}>
               <BarChart2 size={14} /> Create Poll

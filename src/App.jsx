@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiRequest } from './api';
+import { notifyMlProfile, trackEvent } from './utils/telemetry';
 import AuthPage from './pages/AuthPage';
 import FeedPage from './pages/FeedPage';
 import VibesPage from './pages/VibesPage';
@@ -118,12 +119,18 @@ function MainApp() {
       });
     };
 
+    const onMlUpdate = (profile) => {
+      notifyMlProfile(profile);
+    };
+
     socket.on('notification:new', onNotif);
     socket.on('call:incoming', onIncomingCall);
+    socket.on('ml:profile_updated', onMlUpdate);
 
     return () => {
       socket.off('notification:new', onNotif);
       socket.off('call:incoming', onIncomingCall);
+      socket.off('ml:profile_updated', onMlUpdate);
     };
   }, [socket]);
 
@@ -136,7 +143,11 @@ function MainApp() {
   }
 
   const openProfile = (id) => {
-    setProfileId(id || user.id);
+    const targetId = id || user.id;
+    if (targetId && targetId !== user.id) {
+      trackEvent({ event_type: 'profile_visit', entity_type: 'user', entity_id: targetId, metadata: { creatorId: targetId } });
+    }
+    setProfileId(targetId);
     setPage('profile');
   };
 

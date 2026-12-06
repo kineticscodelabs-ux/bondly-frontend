@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
-import { BarChart3, Heart, MessageSquare, Share2, Users } from 'lucide-react';
+import { BarChart3, Heart, MessageSquare, Share2, Users, Sparkles, Clock } from 'lucide-react';
 
 export default function AnalyticsPage() {
   const [data, setData] = useState(null);
@@ -16,8 +16,9 @@ export default function AnalyticsPage() {
   if (loading) return <div className="card empty-state">Loading creator analytics...</div>;
   if (!data) return <div className="card empty-state">Unable to load analytics.</div>;
 
-  const { summary, topPosts } = data;
+  const { summary, topPosts, dataAnalysis } = data;
   const maxEng = Math.max(1, ...topPosts.map((p) => p.engagement));
+  const maxHourScore = Math.max(1, ...(dataAnalysis?.hourlyActivity || []).map((h) => h.score));
 
   return (
     <div className="analytics-page">
@@ -89,6 +90,52 @@ export default function AnalyticsPage() {
           </div>
         )}
       </div>
+
+      {dataAnalysis && (
+        <>
+          <div className="card ml-coach-card">
+            <h3 className="section-title">
+              <Sparkles size={18} /> AI Content Coach &amp; Prediction
+            </h3>
+            <p className="ml-coach-text">{dataAnalysis.aiCoach?.recommendation}</p>
+            <div className="analytics-mix-row" style={{ marginTop: '10px' }}>
+              <span>Peak Hour: <strong>{dataAnalysis.aiCoach?.bestHour}</strong></span>
+              <span>Best Format: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach?.bestFormat}</strong></span>
+              <span>Top Mood: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach?.bestMood}</strong></span>
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 className="section-title">
+              <Clock size={18} /> Audience Retention &amp; Skip Analysis
+            </h3>
+            <div className="ml-format-grid">
+              {(dataAnalysis.formatBreakdown || []).map((f) => (
+                <div key={f.format} className="kpi-card">
+                  <strong style={{ textTransform: 'capitalize' }}>{f.format}s ({f.posts})</strong>
+                  <span>Avg Dwell: <strong>{(f.avgDwellMs / 1000).toFixed(1)}s</strong></span>
+                  <span>Completion: <strong>{f.completionRate}%</strong> · Skip: <strong>{f.skipRate}%</strong></span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3 className="section-title">24-Hour Audience Activity Curve</h3>
+            <div className="ml-hourly-chart">
+              {(dataAnalysis.hourlyActivity || []).map((h) => (
+                <div key={h.hour} className="ml-hour-col" title={`${h.label}: score ${h.score}`}>
+                  <div
+                    className="ml-hour-bar"
+                    style={{ height: `${Math.max(6, Math.round((h.score / maxHourScore) * 100))}%` }}
+                  />
+                  {h.hour % 4 === 0 && <span className="ml-hour-lbl">{h.hour}h</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

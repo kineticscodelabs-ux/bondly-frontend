@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
+import { trackEvent, sendMlFeedback } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import {
   ThumbsUp,
@@ -14,7 +15,9 @@ import {
   Check,
   BadgeCheck,
   MapPin,
-  FlaskConical
+  FlaskConical,
+  Sparkles,
+  EyeOff
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -43,6 +46,63 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [shareCaption, setShareCaption] = useState('');
   const [copied, setCopied] = useState(false);
   const [doubleTapHeart, setDoubleTapHeart] = useState(false);
+  const [dismissedByMl, setDismissedByMl] = useState(false);
+
+  const cardRef = useRef(null);
+  const enterTimeRef = useRef(null);
+  const maxWatchPctRef = useRef(0);
+  const videoEndedCountRef = useRef(0);
+
+  // Real-time dwell & skip telemetry via IntersectionObserver
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || !post?.id) return;
+
+    const flushDwell = () => {
+      if (!enterTimeRef.current) return;
+      const dwellMs = Date.now() - enterTimeRef.current;
+      enterTimeRef.current = null;
+      if (dwellMs < 350) return; // ignore micro-scroll flickers
+      trackEvent({
+        event_type: dwellMs < 1300 ? 'skip' : 'dwell',
+        entity_type: post.category || 'post',
+        entity_id: post.id,
+        dwell_ms: dwellMs,
+        watch_pct: maxWatchPctRef.current,
+        metadata: {
+          creatorId: post.user_id,
+          topics: post.mlMeta?.topics,
+          mood: post.mlMeta?.mood
+        }
+      });
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.5) {
+            if (!enterTimeRef.current) enterTimeRef.current = Date.now();
+          } else {
+            flushDwell();
+          }
+        }
+      },
+      { threshold: [0.15, 0.5] }
+    );
+
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      flushDwell();
+    };
+  }, [post.id]);
+
+  const handleLessLikeThis = async () => {
+    setDismissedByMl(true);
+    try {
+      await sendMlFeedback({ postId: post.id, action: 'less' });
+    } catch {}
+  };
 
   const handleDoubleTapLike = () => {
     setDoubleTapHeart(true);
@@ -187,8 +247,19 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const activeReactionObj = REACTIONS.find((r) => r.type === post.userReaction);
   const topEmojis = Object.keys(post.reactionCounts || {}).slice(0, 3);
 
+  if (dismissedByMl) {
+    return (
+      <article className="card post-card ml-dismissed-card">
+        <span className="muted">🧠 Got it — Bondly AI will show less like this.</span>
+        <button type="button" className="btn-ghost btn-sm" onClick={() => setDismissedByMl(false)}>
+          Show anyway
+        </button>
+      </article>
+    );
+  }
+
   return (
-    <article className="card post-card">
+    <article ref={cardRef} className="card post-card">
       <div className="post-header">
         <div className="post-author" onClick={() => onOpenProfile?.(post.author?.id)}>
           <img src={post.author?.avatar} alt={post.author?.name} className="avatar-md" />
@@ -223,7 +294,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           </div>
         </div>
 
-        {isOwner && (
+        {isOwner ? (
           <div className="post-owner-actions">
             <button
               className="icon-btn"
@@ -243,8 +314,25 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               <Trash2 size={16} />
             </button>
           </div>
+        ) : (
+          <div className="post-owner-actions">
+            <button
+              className="icon-btn"
+              title="Not interested / Less like this"
+              onClick={handleLessLikeThis}
+            >
+              <EyeOff size={15} />
+            </button>
+          </div>
         )}
       </div>
+
+      {post.mlMeta?.reason && (
+        <div className={`ml-reason-pill ${post.mlMeta.doomScrollGuard ? 'guard' : ''}`}>
+          <Sparkles size={12} />
+          <span>{post.mlMeta.reason}</span>
+        </div>
+      )}
 
       {post.ama_question && (
         <div className="ama-card-box">
@@ -294,7 +382,33 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
 
       {post.media_url && post.media_type === 'video' && (
         <div className="post-media-wrap">
-          <video src={mediaUrl(post.media_url)} controls className="post-media" />
+          <video
+            src={mediaUrl(post.media_url)}
+            controls
+            className="post-media"
+            onTimeUpdate={(e) => {
+              const v = e.currentTarget;
+              if (v.duration > 0) {
+                const pct = Math.round((v.currentTime / v.duration) * 100);
+                if (pct > maxWatchPctRef.current) maxWatchPctRef.current = pct;
+              }
+            }}
+            onEnded={() => {
+              videoEndedCountRef.current += 1;
+              maxWatchPctRef.current = 100;
+              trackEvent({
+                event_type: videoEndedCountRef.current > 1 ? 'vibe_replay' : 'vibe_watch',
+                entity_type: post.category || 'vibe',
+                entity_id: post.id,
+                watch_pct: 100,
+                metadata: {
+                  creatorId: post.user_id,
+                  topics: post.mlMeta?.topics,
+                  mood: post.mlMeta?.mood
+                }
+              });
+            }}
+          />
         </div>
       )}
 

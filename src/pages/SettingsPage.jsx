@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
+import {
+  fetchMlProfile,
+  updateMlPreferences,
+  resetMlProfile,
+  onMlProfileUpdate
+} from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import {
   User,
@@ -22,7 +28,8 @@ import {
   Check,
   BadgeCheck,
   Ticket,
-  Copy
+  Copy,
+  Brain
 } from 'lucide-react';
 
 const MENU_GROUPS = [
@@ -59,6 +66,7 @@ const MENU_GROUPS = [
   {
     heading: 'Your app and media',
     items: [
+      { id: 'algorithm-dna', label: 'My Algorithm DNA & Mood', icon: Brain },
       { id: 'appearance', label: 'Language & appearance', icon: Globe }
     ]
   }
@@ -90,7 +98,13 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   const [menuQuery, setMenuQuery] = useState('');
   const [settings, setSettings] = useState(null);
   const [relations, setRelations] = useState({ closeFriends: [], blocked: [], restricted: [] });
+  const [mlProfile, setMlProfile] = useState(null);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    fetchMlProfile().then((p) => p && setMlProfile(p)).catch(() => {});
+    return onMlProfileUpdate((p) => setMlProfile(p));
+  }, []);
 
   // Edit Profile form
   const [name, setName] = useState(user?.name || '');
@@ -843,6 +857,102 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
             >
               Reset Feed Algorithm
             </button>
+          </div>
+        )}
+
+        {section === 'algorithm-dna' && (
+          <div className="settings-panel-body">
+            <h3>My Algorithm DNA &amp; Dopamine Controls</h3>
+            <p className="muted">
+              Real-time view of what Bondly&apos;s self-learning engine has inferred from your dwell time, skips, searches, and reactions.
+            </p>
+
+            {mlProfile ? (
+              <>
+                <div className="analytics-kpi-grid" style={{ marginTop: '12px' }}>
+                  <div className="kpi-card">
+                    <strong style={{ textTransform: 'capitalize' }}>{mlProfile.effectiveMood}</strong>
+                    <span>Current Mood ({mlProfile.activeMood === 'auto' ? 'Auto-Inferred' : 'Manual'})</span>
+                  </div>
+                  <div className="kpi-card">
+                    <strong>{(mlProfile.avgDwellMs / 1000).toFixed(1)}s</strong>
+                    <span>Avg Dwell Time</span>
+                  </div>
+                  <div className="kpi-card">
+                    <strong>{Math.round((mlProfile.skipRate || 0) * 100)}%</strong>
+                    <span>Quick-Skip Rate</span>
+                  </div>
+                  <div className="kpi-card">
+                    <strong>{mlProfile.totalSignals}</strong>
+                    <span>Learned Signals</span>
+                  </div>
+                </div>
+
+                <div style={{ marginTop: '16px' }}>
+                  <h4>Top Learned Interests</h4>
+                  {mlProfile.topTopics?.length > 0 ? (
+                    <div className="ml-dna-topics">
+                      {mlProfile.topTopics.map((t) => (
+                        <span key={t.topic} className="ml-dna-chip">
+                          #{t.topic} · {t.weight}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="muted">Scroll, watch Vibes, or react to posts — Bondly will learn your tastes automatically.</p>
+                  )}
+                </div>
+
+                <hr className="settings-divider" />
+                <h4>Dopamine Pacing Mode</h4>
+                <p className="muted">Control how the feed balances high-energy discovery vs calm mindful content.</p>
+                <div className="theme-picker-row">
+                  {[
+                    { id: 'balanced', label: '🛡️ Balanced (Healthy Guard)' },
+                    { id: 'high_energy', label: '⚡ High Energy (Dopamine)' },
+                    { id: 'calm_focus', label: '🌙 Calm & Focus' }
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      className={`theme-pill ${mlProfile.dopamineMode === mode.id ? 'active' : ''}`}
+                      onClick={async () => {
+                        const updated = await updateMlPreferences({ dopamineMode: mode.id });
+                        if (updated) setMlProfile(updated);
+                        showToast('Dopamine pacing updated');
+                      }}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
+                <ToggleRow
+                  title="Real-Time ML Personalization"
+                  description="Allow Bondly to learn from dwell time, watch completion, and interactions."
+                  checked={mlProfile.personalizationEnabled}
+                  onChange={async (v) => {
+                    const updated = await updateMlPreferences({ personalizationEnabled: v });
+                    if (updated) setMlProfile(updated);
+                    showToast(v ? 'Personalization enabled' : 'Personalization paused');
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm"
+                  onClick={async () => {
+                    const updated = await resetMlProfile();
+                    if (updated) setMlProfile(updated);
+                    showToast('Algorithm DNA reset');
+                  }}
+                >
+                  Reset Learned Algorithm DNA
+                </button>
+              </>
+            ) : (
+              <p className="muted">Loading your Algorithm DNA...</p>
+            )}
           </div>
         )}
       </section>

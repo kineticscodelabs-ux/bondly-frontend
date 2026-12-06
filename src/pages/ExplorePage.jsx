@@ -123,6 +123,9 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
                     />
                     <strong onClick={() => onOpenProfile(u.id)} className="clickable">{u.name}</strong>
                     <span className="muted">@{u.username}</span>
+                    {u.compatibilityScore && (
+                      <span className="ml-compat-badge">✨ {u.compatibilityScore}% Vibe · {u.matchReason}</span>
+                    )}
                     <button className="btn-secondary btn-sm" onClick={() => onOpenChat(u)}>
                       <MessageCircle size={14} /> Message
                     </button>
@@ -202,6 +205,9 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
                 />
                 <strong onClick={() => onOpenProfile(u.id)} className="clickable">{u.name}</strong>
                 <span className="muted">@{u.username}</span>
+                {u.compatibilityScore && (
+                  <span className="ml-compat-badge">✨ {u.compatibilityScore}% Vibe · {u.matchReason}</span>
+                )}
                 <div className="person-card-actions">
                   <button
                     className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
