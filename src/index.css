@@ -3742,3 +3742,96 @@ input:focus, textarea:focus {
   font-size: 0.88rem;
   white-space: pre-wrap;
 }
+
+/* Story Stats Strip + Zero-Storage 20K Twemoji Stickers & Virtualized Picker */
+.story-stats-strip {
+  display: flex;
+  gap: 12px;
+  padding: 4px 14px;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(15, 23, 42, 0.55);
+  z-index: 22;
+}
+.sticker-picker-card {
+  padding: 10px;
+}
+.sticker-virtual-viewport {
+  height: 260px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 6px;
+}
+.sticker-virtual-row {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  height: 86px;
+}
+.bondly-sticker-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: none;
+  border-radius: 12px;
+  padding: 6px;
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+}
+.bondly-sticker-tile img {
+  width: 40px;
+  height: 40px;
+}
+.bondly-sticker-tile span {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.emoji-explorer-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.emoji-cell-btn {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 1.25rem;
+  padding: 6px 0;
+  cursor: pointer;
+}
+.chat-bondly-sticker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  color: #fff;
+  min-width: 120px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.chat-bondly-sticker-card img {
+  width: 64px;
+  height: 64px;
+}
+.chat-bondly-sticker-card span {
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}

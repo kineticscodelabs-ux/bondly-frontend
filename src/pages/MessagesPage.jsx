@@ -4,6 +4,8 @@ import { playMessageSound } from '../utils/soundEffects';
 import { useAuth } from '../context/AuthContext';
 import { encryptMessage, decryptMessage, isEncryptedPayload } from '../utils/e2ee';
 import GifPicker from '../components/GifPicker';
+import StickerEmojiPicker from '../components/StickerEmojiPicker';
+import { parseStickerToken } from '../utils/stickerEngine';
 import {
   Phone,
   Video,
@@ -63,6 +65,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [hasLockedChats, setHasLockedChats] = useState(false);
   const [viewOnce, setViewOnce] = useState(false);
   const [blendVibes, setBlendVibes] = useState(null);
+  const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [showGifPicker, setShowGifPicker] = useState(false);
 
   const messagesEndRef = useRef(null);
@@ -506,6 +509,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                           ? 'Message deleted'
                           : c.lastMessage.content?.startsWith('__BONDLY_POST__:')
                           ? '📩 Shared a post'
+                          : c.lastMessage.content?.startsWith('__BONDLY_STICKER__:')
+                          ? '✨ Sent a sticker'
                           : c.lastMessage.content || 'Sent media'
                         : 'Start a conversation'}
                     </p>
@@ -677,6 +682,15 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                               <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
                             )}
                             {m.content && (() => {
+                              const sticker = parseStickerToken(m.content);
+                              if (sticker) {
+                                return (
+                                  <div className="chat-bondly-sticker-card" style={{ background: sticker.gradient }}>
+                                    <img src={sticker.twemojiUrl} alt={sticker.caption} />
+                                    <span>{sticker.caption}</span>
+                                  </div>
+                                );
+                              }
                               if (m.content.startsWith('__BONDLY_POST__:')) {
                                 try {
                                   const sp = JSON.parse(m.content.slice('__BONDLY_POST__:'.length));
@@ -847,6 +861,21 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               />
             )}
 
+            {showStickerPicker && activeChatUser && (
+              <StickerEmojiPicker
+                onSelectSticker={async (token) => {
+                  setShowStickerPicker(false);
+                  const fd = new FormData();
+                  fd.append('content', token);
+                  const data = await apiRequest(`/api/messages/${activeChatUser.id}`, { method: 'POST', body: fd });
+                  setMessages((prev) => [...prev, data.message]);
+                  loadConversations();
+                }}
+                onSelectEmoji={(ch) => setText((prev) => `${prev}${ch}`)}
+                onClose={() => setShowStickerPicker(false)}
+              />
+            )}
+
             <form className="chat-input-bar" onSubmit={handleSend}>
               <label className="icon-btn" title="Attach Photo or Video">
                 <Image size={20} />
@@ -861,9 +890,17 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 type="button"
                 className={`icon-btn ${showGifPicker ? 'active-icon-btn' : ''}`}
                 title="Send GIF"
-                onClick={() => setShowGifPicker(!showGifPicker)}
+                onClick={() => { setShowGifPicker(!showGifPicker); setShowStickerPicker(false); }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>GIF</span>
+              </button>
+              <button
+                type="button"
+                className={`icon-btn ${showStickerPicker ? 'active-icon-btn' : ''}`}
+                title="20,000 Twemoji Stickers & Emojis"
+                onClick={() => { setShowStickerPicker(!showStickerPicker); setShowGifPicker(false); }}
+              >
+                <span style={{ fontSize: '1.05rem' }}>😊</span>
               </button>
               <button
                 type="button"

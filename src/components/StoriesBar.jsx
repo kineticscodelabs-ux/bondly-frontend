@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type, Music, Play, Pause } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type, Music, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
 const GRADIENTS = [
   'linear-gradient(135deg, #6366f1, #ec4899)',
@@ -14,14 +14,16 @@ const GRADIENTS = [
 const STORY_EMOJIS = ['❤️', '🔥', '😂', '😮', '👏'];
 
 export default function StoriesBar({ onOpenProfile }) {
-  const { user } = useAuth();
+  const { user, socket } = useAuth();
   const [storyGroups, setStoryGroups] = useState([]);
   const [activeGroupIdx, setActiveGroupIdx] = useState(null);
   const [activeStoryIdx, setActiveStoryIdx] = useState(0);
   const [replyText, setReplyText] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [storyMuted, setStoryMuted] = useState(false);
   const [storyMusicPlaying, setStoryMusicPlaying] = useState(false);
   const storyAudioRef = useRef(null);
+  const storyVideoRef = useRef(null);
 
   // Create story modal state
   const [showCreate, setShowCreate] = useState(false);
@@ -43,7 +45,17 @@ export default function StoriesBar({ onOpenProfile }) {
 
   useEffect(() => {
     loadStories();
+    const onStoryCreated = () => loadStories();
+    window.addEventListener('bondly:story-created', onStoryCreated);
+    return () => window.removeEventListener('bondly:story-created', onStoryCreated);
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    const onSocketStory = () => loadStories();
+    socket.on('story:new', onSocketStory);
+    return () => socket.off('story:new', onSocketStory);
+  }, [socket]);
 
   const currentGroup = activeGroupIdx !== null ? storyGroups[activeGroupIdx] : null;
   const currentStory = currentGroup ? currentGroup.stories[activeStoryIdx] : null;
@@ -71,6 +83,7 @@ export default function StoriesBar({ onOpenProfile }) {
     const start = Number(currentStory.music.startSec || 0);
     const clipLen = Math.min(60, Number(currentStory.music.clipDuration || 30));
     const audio = new Audio(currentStory.music.audioUrl);
+    audio.muted = storyMuted;
 
     audio.addEventListener('loadedmetadata', () => {
       if (start > 0 && audio.duration > start) {
@@ -149,6 +162,17 @@ export default function StoriesBar({ onOpenProfile }) {
     }
   };
 
+  const toggleStoryMute = () => {
+    const next = !storyMuted;
+    setStoryMuted(next);
+    if (storyAudioRef.current) {
+      storyAudioRef.current.muted = next;
+    }
+    if (storyVideoRef.current) {
+      storyVideoRef.current.muted = next;
+    }
+  };
+
   const handleReactStory = async (emoji) => {
     if (!currentStory) return;
     try {
@@ -160,7 +184,7 @@ export default function StoriesBar({ onOpenProfile }) {
       setTimeout(() => setFeedbackMsg(''), 1800);
       loadStories();
     } catch (err) {
-      console.error(err);
+      alert(err.message || 'Failed to react to story');
     }
   };
 
@@ -363,6 +387,16 @@ export default function StoriesBar({ onOpenProfile }) {
                 </div>
               </div>
               <div className="story-viewer-actions">
+                {(currentStory.music?.audioUrl || currentStory.media_type === 'video') && (
+                  <button
+                    type="button"
+                    className="icon-btn-dark"
+                    onClick={toggleStoryMute}
+                    title={storyMuted ? 'Unmute Sound' : 'Mute Sound'}
+                  >
+                    {storyMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                  </button>
+                )}
                 {currentStory.user_id === user?.id && (
                   <button className="icon-btn-dark" onClick={handleDeleteStory} title="Delete Story">
                     <Trash2 size={18} />
@@ -420,7 +454,15 @@ export default function StoriesBar({ onOpenProfile }) {
                 <img src={mediaUrl(currentStory.media_url)} alt="Story" className="story-full-media" />
               )}
               {currentStory.media_type === 'video' && (
-                <video src={mediaUrl(currentStory.media_url)} controls autoPlay className="story-full-media" />
+                <video
+                  ref={storyVideoRef}
+                  src={mediaUrl(currentStory.media_url)}
+                  controls
+                  autoPlay
+                  muted={storyMuted}
+                  playsInline
+                  className="story-full-media"
+                />
               )}
               {currentStory.media_type === 'text' && (() => {
                 if (currentStory.text_content?.startsWith('__BONDLY_POST__:')) {
@@ -525,7 +567,18 @@ export default function StoriesBar({ onOpenProfile }) {
 
             {feedbackMsg && <div className="story-feedback-pill">{feedbackMsg}</div>}
 
-            <div className="story-viewer-footer">
+            {(currentStory.reactions?.length > 0 || currentStory.replies?.length > 0) && (
+              <div className="story-stats-strip">
+                {currentStory.reactions?.length > 0 && (
+                  <span>❤️ {currentStory.reactions.length} reaction{currentStory.reactions.length > 1 ? 's' : ''}</span>
+                )}
+                {currentStory.replies?.length > 0 && (
+                  <span>💬 {currentStory.replies.length} repl{currentStory.replies.length > 1 ? 'ies' : 'y'}</span>
+                )}
+              </div>
+            )}
+
+            <div className="story-viewer-footer" style={{ position: 'relative', zIndex: 25 }}>
               <div className="story-emoji-bar">
                 {STORY_EMOJIS.map((emoji) => (
                   <button key={emoji} type="button" onClick={() => handleReactStory(emoji)}>

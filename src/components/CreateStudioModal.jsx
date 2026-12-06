@@ -163,6 +163,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           await apiRequest('/api/stories', { method: 'POST', body: fd });
         }
         resetAll();
+        window.dispatchEvent(new CustomEvent('bondly:story-created'));
         onCreated?.('story');
         onClose();
         return;
