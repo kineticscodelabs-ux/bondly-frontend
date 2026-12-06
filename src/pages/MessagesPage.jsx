@@ -68,8 +68,15 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [showGifPicker, setShowGifPicker] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const chatListRef = useRef(null);
+  const sendingRef = useRef(false);
   const typingTimeoutRef = useRef(null);
   const peerTypingTimeoutRef = useRef(null);
+
+  const appendUniqueMessage = (prev, msg) => {
+    if (!msg?.id) return prev;
+    return prev.some((m) => m.id === msg.id) ? prev : [...prev, msg];
+  };
 
   const loadConversations = async (unlocked = unlockedIds) => {
     try {
@@ -160,8 +167,11 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   }, [activeChatUser?.id]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, peerTyping]);
+    const el = chatListRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages.length, peerTyping, activeChatUser?.id]);
 
   // Decrypt any E2EE messages when messages or key changes
   useEffect(() => {
@@ -211,7 +221,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               method: 'POST',
               body: formData
             });
-            setMessages((prev) => [...prev, data.message]);
+            setMessages((prev) => appendUniqueMessage(prev, data.message));
             loadConversations();
           } catch (err) {
             alert(err.message);
@@ -344,33 +354,47 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
   const handleSend = async (e) => {
     e.preventDefault();
+    if (sendingRef.current) return;
     if (!activeChatUser || (!text.trim() && !mediaFile)) return;
+
+    const draftText = text;
+    const draftMedia = mediaFile;
+    const draftReply = replyTo;
+    const draftViewOnce = viewOnce;
+
+    sendingRef.current = true;
+    setText('');
+    setMediaFile(null);
+    setReplyTo(null);
+    setViewOnce(false);
+    setSmartReplies([]);
+    socket?.emit('typing:stop', { to: activeChatUser.id });
+
     try {
       const formData = new FormData();
       const outgoingText =
-        e2eeEnabled && e2eeKey.trim() && text.trim()
-          ? await encryptMessage(text.trim(), e2eeKey.trim())
-          : text;
+        e2eeEnabled && e2eeKey.trim() && draftText.trim()
+          ? await encryptMessage(draftText.trim(), e2eeKey.trim())
+          : draftText;
       formData.append('content', outgoingText);
       if (vanishMode) formData.append('isVanish', 'true');
-      if (viewOnce) formData.append('viewOnce', 'true');
-      if (mediaFile) formData.append('media', mediaFile);
-      if (replyTo) formData.append('replyToId', replyTo.id);
+      if (draftViewOnce) formData.append('viewOnce', 'true');
+      if (draftMedia) formData.append('media', draftMedia);
+      if (draftReply) formData.append('replyToId', draftReply.id);
 
       const data = await apiRequest(`/api/messages/${activeChatUser.id}`, {
         method: 'POST',
         body: formData
       });
-      setMessages((prev) => [...prev, data.message]);
-      setText('');
-      setMediaFile(null);
-      setReplyTo(null);
-      setViewOnce(false);
-      setSmartReplies([]);
-      socket?.emit('typing:stop', { to: activeChatUser.id });
+      setMessages((prev) => appendUniqueMessage(prev, data.message));
       loadConversations();
     } catch (err) {
+      setText(draftText);
+      if (draftMedia) setMediaFile(draftMedia);
+      if (draftReply) setReplyTo(draftReply);
       alert(err.message);
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -631,7 +655,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               </div>
             )}
 
-            <div className="chat-messages">
+            <div className="chat-messages" ref={chatListRef}>
               {messages.map((m) => {
                 const isMine = m.sender_id === user.id;
                 const isDeletedAll = !!m.deleted_for_everyone;
@@ -860,7 +884,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                   fd.append('mediaType', g.mediaType || 'image');
                   fd.append('content', '');
                   const data = await apiRequest(`/api/messages/${activeChatUser.id}`, { method: 'POST', body: fd });
-                  setMessages((prev) => [...prev, data.message]);
+                  setMessages((prev) => appendUniqueMessage(prev, data.message));
                   loadConversations();
                 }}
                 onClose={() => setShowGifPicker(false)}

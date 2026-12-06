@@ -15,6 +15,18 @@
   --radius: 14px;
 }
 
+html, body {
+  overflow-x: hidden;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+button, a, input, textarea, select, [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #0b0f17;
@@ -1134,8 +1146,8 @@ input:focus, textarea:focus {
   overflow: hidden;
   display: grid;
   grid-template-columns: 310px 1fr;
-  height: calc(100vh - 104px);
-  min-height: 520px;
+  height: calc(100dvh - 104px);
+  min-height: 480px;
 }
 .conversations-sidebar { border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
 .conversations-header { padding: 14px 16px; border-bottom: 1px solid var(--border); }
@@ -1176,6 +1188,8 @@ input:focus, textarea:focus {
 .chat-messages {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -2780,7 +2794,8 @@ input:focus, textarea:focus {
 
   .messages-layout {
     grid-template-columns: minmax(0, 1fr);
-    height: calc(100vh - 118px);
+    height: calc(100dvh - 118px);
+    min-height: 0;
     width: 100%;
   }
   .settings-layout {
