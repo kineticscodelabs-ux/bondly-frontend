@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.bondly_kineticcodelabs.twa",
+      "sha256_cert_fingerprints": [
+        "12:77:61:59:8E:EC:B4:35:CC:89:FB:38:23:36:0A:98:65:AB:2E:CB:7D:B1:C5:E7:5F:85:EA:1F:A4:3B:FD:E8"
+      ]
+    }
+  }
+]
