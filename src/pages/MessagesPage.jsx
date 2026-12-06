@@ -500,6 +500,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                       {c.lastMessage
                         ? c.lastMessage.deleted_for_everyone
                           ? 'Message deleted'
+                          : c.lastMessage.content?.startsWith('__BONDLY_POST__:')
+                          ? '📩 Shared a post'
                           : c.lastMessage.content || 'Sent media'
                         : 'Start a conversation'}
                     </p>
@@ -670,14 +672,42 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                             {m.media_url && m.media_type === 'audio' && (
                               <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
                             )}
-                            {m.content && (
-                              <p>
-                                {isEncryptedPayload(m.content)
-                                  ? decryptedMap[m.id] || '🔒 Decrypting...'
-                                  : m.content}
-                                {m.edited_at && <span className="msg-edited-tag"> (edited)</span>}
-                              </p>
-                            )}
+                            {m.content && (() => {
+                              if (m.content.startsWith('__BONDLY_POST__:')) {
+                                try {
+                                  const sp = JSON.parse(m.content.slice('__BONDLY_POST__:'.length));
+                                  return (
+                                    <div className="chat-shared-post-card">
+                                      <div
+                                        className="chat-shared-post-header clickable"
+                                        onClick={() => sp.authorId && onOpenProfile?.(sp.authorId)}
+                                      >
+                                        {sp.authorAvatar && <img src={sp.authorAvatar} alt={sp.authorName} className="avatar-xs" />}
+                                        <div>
+                                          <strong>{sp.authorName}</strong>
+                                          <span> @{sp.authorUsername} · {sp.category || 'post'}</span>
+                                        </div>
+                                      </div>
+                                      {sp.mediaUrl && sp.mediaType === 'image' && (
+                                        <img src={mediaUrl(sp.mediaUrl)} alt="Shared post" className="chat-shared-post-media" />
+                                      )}
+                                      {sp.mediaUrl && sp.mediaType === 'video' && (
+                                        <video src={mediaUrl(sp.mediaUrl)} controls className="chat-shared-post-media" />
+                                      )}
+                                      {sp.content && <p className="chat-shared-post-text">{sp.content}</p>}
+                                    </div>
+                                  );
+                                } catch {}
+                              }
+                              return (
+                                <p>
+                                  {isEncryptedPayload(m.content)
+                                    ? decryptedMap[m.id] || '🔒 Decrypting...'
+                                    : m.content}
+                                  {m.edited_at && <span className="msg-edited-tag"> (edited)</span>}
+                                </p>
+                              );
+                            })()}
                           </>
                         )}
                         {m.reaction && !isDeletedAll && (

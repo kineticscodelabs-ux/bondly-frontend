@@ -193,9 +193,18 @@ export default function StoriesBar({ onOpenProfile }) {
                 {latest.media_type === 'video' && (
                   <video src={mediaUrl(latest.media_url)} className="story-thumb" muted />
                 )}
-                {latest.media_type === 'text' && (
-                  <p className="story-thumb-text">{latest.text_content}</p>
-                )}
+                {latest.media_type === 'text' && (() => {
+                  if (latest.text_content?.startsWith('__BONDLY_POST__:')) {
+                    try {
+                      const sp = JSON.parse(latest.text_content.slice('__BONDLY_POST__:'.length));
+                      if (sp.mediaUrl && sp.mediaType === 'image') {
+                        return <img src={mediaUrl(sp.mediaUrl)} alt={sp.authorName} className="story-thumb" />;
+                      }
+                      return <p className="story-thumb-text">🔁 {sp.authorName}: {sp.content.slice(0, 40)}</p>;
+                    } catch {}
+                  }
+                  return <p className="story-thumb-text">{latest.text_content}</p>;
+                })()}
               </div>
               <div
                 className="story-avatar-ring"
@@ -344,9 +353,32 @@ export default function StoriesBar({ onOpenProfile }) {
               {currentStory.media_type === 'video' && (
                 <video src={mediaUrl(currentStory.media_url)} controls autoPlay className="story-full-media" />
               )}
-              {currentStory.media_type === 'text' && (
-                <p className="story-full-text">{currentStory.text_content}</p>
-              )}
+              {currentStory.media_type === 'text' && (() => {
+                if (currentStory.text_content?.startsWith('__BONDLY_POST__:')) {
+                  try {
+                    const sp = JSON.parse(currentStory.text_content.slice('__BONDLY_POST__:'.length));
+                    return (
+                      <div className="story-shared-post-card" onClick={(e) => e.stopPropagation()}>
+                        <div className="story-shared-post-header">
+                          {sp.authorAvatar && <img src={sp.authorAvatar} alt={sp.authorName} className="avatar-sm" />}
+                          <div>
+                            <strong>{sp.authorName}</strong>
+                            <span> @{sp.authorUsername}</span>
+                          </div>
+                        </div>
+                        {sp.mediaUrl && sp.mediaType === 'image' && (
+                          <img src={mediaUrl(sp.mediaUrl)} alt="Shared post" className="story-shared-post-media" />
+                        )}
+                        {sp.mediaUrl && sp.mediaType === 'video' && (
+                          <video src={mediaUrl(sp.mediaUrl)} controls autoPlay className="story-shared-post-media" />
+                        )}
+                        {sp.content && <p className="story-shared-post-text">{sp.content}</p>}
+                      </div>
+                    );
+                  } catch {}
+                }
+                return <p className="story-full-text">{currentStory.text_content}</p>;
+              })()}
               {currentStory.media_type !== 'text' && currentStory.text_content && (
                 <div className="story-caption-overlay">{currentStory.text_content}</div>
               )}

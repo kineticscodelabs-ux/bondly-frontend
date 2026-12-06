@@ -180,11 +180,23 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
     } catch {}
   };
 
+  const buildSharedPostPayload = () =>
+    `__BONDLY_POST__:${JSON.stringify({
+      id: post.id,
+      authorId: post.author?.id || post.user_id,
+      authorName: post.author?.name || 'Bondly User',
+      authorUsername: post.author?.username || 'bondly',
+      authorAvatar: post.author?.avatar || '',
+      content: post.content || '',
+      mediaUrl: post.media_url || (post.media_urls && post.media_urls[0]) || '',
+      mediaType: post.media_type || (post.media_urls?.length ? 'image' : ''),
+      category: post.category || 'post'
+    })}`;
+
   const handleSendToBondlyUser = async (peer) => {
     try {
-      const postUrl = `${window.location.origin}/?post=${post.id}`;
       const fd = new FormData();
-      fd.append('content', `Shared a post from @${post.author?.username || 'bondly'}: "${(post.content || 'Check this out').slice(0, 80)}"\n${postUrl}`);
+      fd.append('content', buildSharedPostPayload());
       await apiRequest(`/api/messages/${peer.id}`, { method: 'POST', body: fd });
       setSentPeerIds((prev) => [...prev, peer.id]);
       trackEvent({
@@ -202,10 +214,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
     try {
       const fd = new FormData();
       fd.append('mediaType', 'text');
-      fd.append(
-        'textContent',
-        `Shared @${post.author?.username || 'bondly'}: "${(post.content || 'Check out this post on Bondly!').slice(0, 140)}"`
-      );
+      fd.append('textContent', buildSharedPostPayload());
       fd.append('bgColor', 'linear-gradient(135deg, #4f46e5, #ec4899)');
       await apiRequest('/api/stories', { method: 'POST', body: fd });
       setStoryShared(true);
