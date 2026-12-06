@@ -517,7 +517,11 @@ input:focus, textarea:focus {
   position: sticky;
   top: 78px;
   height: fit-content;
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+  scrollbar-width: none;
 }
+.left-sidebar::-webkit-scrollbar, .right-sidebar::-webkit-scrollbar { display: none; }
 
 .sidebar-menu { display: flex; flex-direction: column; gap: 4px; }
 .sidebar-item {
@@ -653,11 +657,13 @@ input:focus, textarea:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--border);
 }
-.upload-buttons { display: flex; gap: 8px; }
+.upload-buttons { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .upload-chip {
   display: inline-flex;
   align-items: center;
@@ -666,8 +672,9 @@ input:focus, textarea:focus {
   border-radius: 10px;
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   background: var(--surface-alt);
+  white-space: nowrap;
 }
 .upload-chip:hover { background: var(--bg); }
 
@@ -2041,7 +2048,7 @@ input:focus, textarea:focus {
 }
 
 /* Phase 2 Styles: AI Copilot, Voice Notes, E2EE, Live, Groups, Analytics */
-.create-post-right-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.create-post-right-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .chat-audio { max-width: 240px; height: 36px; margin-bottom: 4px; }
 .recording-btn { color: var(--danger) !important; background: #fef2f2 !important; animation: pulseRec 1s infinite; }
 @keyframes pulseRec { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
