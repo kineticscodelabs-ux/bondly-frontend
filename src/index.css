@@ -16,13 +16,11 @@
 }
 
 html, body {
-  overflow-x: hidden;
-  overscroll-behavior-y: none;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
 }
 
-button, a, input, textarea, select, [role="button"] {
+button, a, [role="button"] {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
