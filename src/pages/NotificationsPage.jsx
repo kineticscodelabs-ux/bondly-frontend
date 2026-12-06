@@ -1,19 +1,26 @@
 import React from 'react';
-import { formatTimeAgo } from '../api';
-import { Bell, CheckCheck } from 'lucide-react';
+import { formatTimeAgo, mediaUrl } from '../api';
+import { Bell, CheckCheck, RefreshCw } from 'lucide-react';
 
-export default function NotificationsPage({ notifications, onMarkRead, onMarkAllRead, onOpenProfile }) {
+export default function NotificationsPage({ notifications, onMarkRead, onMarkAllRead, onRefresh, onOpenProfile }) {
   return (
     <div className="card notifications-page">
       <div className="notifications-header">
         <h3>
           <Bell size={19} /> Notifications
         </h3>
-        {notifications.some((n) => !n.is_read) && (
-          <button className="btn-ghost btn-sm" onClick={onMarkAllRead}>
-            <CheckCheck size={16} /> Mark all read
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+          {onRefresh && (
+            <button type="button" className="btn-ghost btn-sm" onClick={onRefresh} title="Refresh notifications">
+              <RefreshCw size={15} />
+            </button>
+          )}
+          {notifications.some((n) => !n.is_read) && (
+            <button className="btn-ghost btn-sm" onClick={onMarkAllRead}>
+              <CheckCheck size={16} /> Mark all read
+            </button>
+          )}
+        </div>
       </div>
 
       {notifications.length === 0 ? (
@@ -29,7 +36,7 @@ export default function NotificationsPage({ notifications, onMarkRead, onMarkAll
                 if (n.actor?.id) onOpenProfile(n.actor.id);
               }}
             >
-              <img src={n.actor?.avatar} alt={n.actor?.name} className="avatar-md" />
+              <img src={mediaUrl(n.actor?.avatar)} alt={n.actor?.name} className="avatar-md" />
               <div className="notification-content">
                 <p>{n.message}</p>
                 <span>

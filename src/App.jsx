@@ -116,7 +116,7 @@ function MainApp() {
     handleThemeChange(next, true);
   };
 
-  useEffect(() => {
+  const loadNotifications = () => {
     if (!user) return;
     apiRequest('/api/notifications')
       .then((d) => {
@@ -124,6 +124,11 @@ function MainApp() {
         setUnreadNotifs(d.unreadCount || 0);
       })
       .catch(console.error);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    loadNotifications();
 
     apiRequest('/api/users/suggestions')
       .then((d) => setContacts(d.users || []))
@@ -139,10 +144,16 @@ function MainApp() {
   }, [user?.id]);
 
   useEffect(() => {
+    if (user && page === 'notifications') {
+      loadNotifications();
+    }
+  }, [page, user?.id]);
+
+  useEffect(() => {
     if (!socket) return;
 
     const onNotif = (notif) => {
-      setNotifications((prev) => [notif, ...prev]);
+      setNotifications((prev) => (prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]));
       setUnreadNotifs((c) => c + 1);
       if (notif?.type === 'message') {
         playMessageSound();
@@ -150,6 +161,7 @@ function MainApp() {
         playNotificationSound();
       }
     };
+    socket.on('connect', loadNotifications);
 
     const onIncomingCall = ({ from, offer, callType, caller }) => {
       const params = new URLSearchParams(window.location.search);
@@ -217,6 +229,7 @@ function MainApp() {
     socket.on('ml:profile_updated', onMlUpdate);
 
     return () => {
+      socket.off('connect', loadNotifications);
       socket.off('notification:new', onNotif);
       socket.off('call:incoming', onIncomingCall);
       socket.off('call:invited', onInvited);
@@ -554,6 +567,7 @@ function MainApp() {
               notifications={notifications}
               onMarkRead={handleMarkRead}
               onMarkAllRead={handleMarkAllRead}
+              onRefresh={loadNotifications}
               onOpenProfile={openProfile}
             />
           )}
