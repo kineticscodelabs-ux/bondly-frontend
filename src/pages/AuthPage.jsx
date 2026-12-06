@@ -24,27 +24,27 @@ import {
 const HERO_SLIDES = [
   {
     image: 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&q=80',
-    badge: 'Community & Feed',
-    title: 'Share Posts, Fragments & Stories',
-    desc: 'Express every moment with photos, quick thoughts, reactions, and nested replies.'
+    badge: 'Authentic Community',
+    title: 'Where Real People Come Together',
+    desc: 'Share everyday moments, thoughtful fragments, and creative stories with the people who matter most.'
   },
   {
     image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=900&q=80',
-    badge: 'Live Communication',
-    title: 'Real-Time Chat & HD Calls',
-    desc: 'Instant messaging with typing indicators, reactions, and encrypted WebRTC voice & video calls.'
+    badge: 'Live & Effortless',
+    title: 'Conversations Without Distance',
+    desc: 'Jump from instant messages and voice notes into crystal-clear video calls and Watch Together rooms.'
   },
   {
     image: 'https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=900&q=80',
-    badge: 'Vibes & Explore',
-    title: 'Discover Creators & Vibes',
-    desc: 'Watch and upload short-form Vibes and explore trending communities worldwide.'
+    badge: 'Creative Expression',
+    title: 'Craft Stories, Vibes & Moments',
+    desc: 'Express your world with studio-grade filters, interactive stickers, and inspiring short-form Vibes.'
   },
   {
-    image: 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=900&q=80',
-    badge: 'Kinetic Code Labs Security',
-    title: 'WhatsApp & Telegram 2FA',
-    desc: 'Enterprise-grade account protection with instant OTP verification and recovery.'
+    image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=900&q=80',
+    badge: 'Your Space, Your Rules',
+    title: 'Social Media That Respects Your Peace',
+    desc: 'Shape your own feed, protect your focus hours, and connect in a trusted, bot-free space.'
   }
 ];
 
@@ -272,16 +272,17 @@ export default function AuthPage() {
         <div className="auth-container">
           <div className="auth-hero">
             <div className="ent-eyebrow">
-              <ShieldCheck size={15} />
-              <span>Kinetic Code Labs · Social Infrastructure</span>
+              <span>Introducing Bondly · Kinetic Code Labs</span>
             </div>
-            <h1>Connect, share, and talk in real time.</h1>
+            <h1 className="rich-hero-title">
+              Real People. <span className="gradient-text">Real Connections.</span>
+            </h1>
             <p className="auth-subtitle">
-              Enterprise-grade social networking engineered by{' '}
+              A calmer, more human social platform crafted by{' '}
               <a href="https://www.kineticcodelabs.in" target="_blank" rel="noreferrer" className="ent-inline-link">
                 Kinetic Code Labs
               </a>
-              . Share Posts, Fragments &amp; Vibes, chat live, and jump into encrypted HD voice or video calls.
+              . Share your stories, discover local communities, and stay close to your inner circle—without the noise.
             </p>
 
             {/* Interactive Showcase Carousel */}
@@ -338,16 +339,16 @@ export default function AuthPage() {
 
             <div className="ent-trust-strip">
               <div>
-                <strong>TLS + 2FA</strong>
-                <span>Protected Auth</span>
+                <strong>Human-First</strong>
+                <span>Verified real community</span>
               </div>
               <div>
-                <strong>WebRTC</strong>
-                <span>Encrypted Calls</span>
+                <strong>Your Feed</strong>
+                <span>Zero forced algorithms</span>
               </div>
               <div>
-                <strong>99.9%</strong>
-                <span>Cloud Synced</span>
+                <strong>All-in-One</strong>
+                <span>Stories, Vibes, Live &amp; Chat</span>
               </div>
             </div>
           </div>
@@ -698,10 +699,64 @@ export default function AuthPage() {
 
             <div className="ent-card-security-foot">
               <Lock size={13} />
-              <span>Secured by Kinetic Code Labs · Rate-Limited &amp; 2FA Ready</span>
+              <span>Private, verified, and built for real people.</span>
             </div>
           </div>
         </div>
+
+        {/* Rich Aesthetic Story, Vision & Benefits Section */}
+        <section className="landing-story-section">
+          <div className="landing-bento-grid">
+            <div className="landing-bento-card">
+              <span className="bento-kicker">What is Bondly</span>
+              <h3>A Home for Meaningful Expression</h3>
+              <p>
+                Bondly brings together visual Posts, thoughtful Fragments, expressive Vibes, 24-hour Stories, and live conversations into one distraction-free experience designed around genuine relationships.
+              </p>
+            </div>
+
+            <div className="landing-bento-card">
+              <span className="bento-kicker">Why We Built It</span>
+              <h3>Less Noise. More Presence.</h3>
+              <p>
+                Modern social feeds often trade real friendships for endless scrolling. Bondly puts you back in charge—prioritizing your Inner Circle, quiet focus hours, and conversations that actually matter.
+              </p>
+            </div>
+
+            <div className="landing-bento-card">
+              <span className="bento-kicker">Our Vision</span>
+              <h3>Technology That Feels Human</h3>
+              <p>
+                Engineered by Kinetic Code Labs, our vision is a digital town square where creators, friends, and local communities thrive together with complete trust, privacy, and creative freedom.
+              </p>
+            </div>
+          </div>
+
+          <div className="benefits-showcase">
+            <div className="benefits-header">
+              <span className="bento-kicker">Application Benefits</span>
+              <h2>Everything You Need to Stay Connected</h2>
+            </div>
+            <div className="benefits-grid">
+              <div className="benefit-pill-card">
+                <strong>Create Without Limits</strong>
+                <p>Studio-grade photo filters, multi-photo grids, interactive story stickers, and short-form Vibes.</p>
+              </div>
+              <div className="benefit-pill-card">
+                <strong>Closer Inner Circles</strong>
+                <p>Live voice &amp; video calls, Watch Together rooms, voice notes, and private Bond Scores.</p>
+              </div>
+              <div className="benefit-pill-card">
+                <strong>Hyper-Local Discovery</strong>
+                <p>Explore nearby communities, local events, interest pods, and neighborhood marketplaces.</p>
+              </div>
+              <div className="benefit-pill-card">
+                <strong>Digital Wellbeing First</strong>
+                <p>Custom feed sliders, Quiet Mode focus hours, and verified human profiles free from bots.</p>
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Enterprise Footer */}

@@ -1768,10 +1768,107 @@ input:focus, textarea:focus {
 .ent-auth-main {
   flex: 1;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 32px 20px;
+  padding: 36px 20px 56px;
+  gap: 52px;
 }
+
+.rich-hero-title {
+  font-size: 2.6rem;
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.gradient-text {
+  background: linear-gradient(135deg, #2563eb 0%, #8b5cf6 50%, #ec4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.landing-story-section {
+  width: 100%;
+  max-width: 1080px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.landing-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.landing-bento-card {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+[data-theme="dark"] .landing-bento-card {
+  background: rgba(19, 26, 38, 0.78);
+}
+.landing-bento-card h3 {
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+.landing-bento-card p {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.bento-kicker {
+  font-size: 0.75rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+
+.benefits-showcase {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 28px;
+  box-shadow: var(--shadow);
+}
+[data-theme="dark"] .benefits-showcase {
+  background: rgba(19, 26, 38, 0.72);
+}
+.benefits-header {
+  text-align: center;
+  margin-bottom: 22px;
+}
+.benefits-header h2 {
+  font-size: 1.55rem;
+  font-weight: 800;
+  margin-top: 4px;
+}
+.benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+.benefit-pill-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.benefit-pill-card strong { font-size: 0.96rem; }
+.benefit-pill-card p { font-size: 0.84rem; color: var(--text-muted); line-height: 1.5; }
 
 .ent-eyebrow {
   display: inline-flex;
@@ -2519,6 +2616,9 @@ input:focus, textarea:focus {
 }
 
 @media (max-width: 768px) {
+  .landing-bento-grid { grid-template-columns: 1fr; }
+  .benefits-grid { grid-template-columns: 1fr 1fr; }
+  .rich-hero-title { font-size: 2rem; }
   .auth-container { grid-template-columns: 1fr; gap: 24px; }
   .auth-hero { text-align: center; }
   .auth-features, .ent-trust-strip { display: none; }
