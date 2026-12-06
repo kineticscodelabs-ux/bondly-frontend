@@ -1,11 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import {
-  TOTAL_STICKERS,
-  STICKER_CATEGORIES,
-  getStickerById,
-  encodeStickerToken
-} from '../utils/stickerEngine';
 
 const EMOJI_CATEGORIES = [
   { id: 'all', name: 'All Emojis', icon: '🌐' },
@@ -14,58 +8,51 @@ const EMOJI_CATEGORIES = [
   { id: 'food', name: 'Food', icon: '🍕', range: [0x1f344, 0x1f37f] },
   { id: 'travel', name: 'Travel', icon: '✈️', range: [0x1f680, 0x1f6bf] },
   { id: 'activities', name: 'Activities', icon: '⚽', range: [0x1f380, 0x1f3d3] },
+  { id: 'objects', name: 'Objects', icon: '💡', range: [0x1f488, 0x1f4ff] },
   { id: 'symbols', name: 'Symbols', icon: '✨', range: [0x2600, 0x27bf] }
 ];
 
-function buildUnicodeEmojis() {
+function buildCategorizedEmojis() {
   const list = [];
   const rx = /\p{Emoji_Presentation}/u;
   for (const cat of EMOJI_CATEGORIES) {
     if (!cat.range) continue;
     for (let cp = cat.range[0]; cp <= cat.range[1]; cp++) {
       const ch = String.fromCodePoint(cp);
-      if (rx.test(ch)) list.push({ char: ch, category: cat.id });
+      if (rx.test(ch)) {
+        list.push({
+          char: ch,
+          category: cat.id,
+          hex: `U+${cp.toString(16).toUpperCase()}`
+        });
+      }
     }
   }
   return list;
 }
 
-const ROW_HEIGHT = 94;
-const COLS = 4;
-const VIEWPORT_HEIGHT = 260;
+const ROW_HEIGHT = 44;
+const COLS = 8;
+const VIEWPORT_HEIGHT = 240;
 
-export default function StickerEmojiPicker({ onSelectSticker, onSelectEmoji, onClose }) {
-  const [mode, setMode] = useState('stickers'); // 'stickers' | 'emojis'
+export default function StickerEmojiPicker({ onSelectEmoji, onClose }) {
   const [cat, setCat] = useState('all');
   const [query, setQuery] = useState('');
   const [scrollTop, setScrollTop] = useState(0);
   const scrollRef = useRef(null);
 
-  const unicodeEmojis = useMemo(() => buildUnicodeEmojis(), []);
-
-  const filteredStickerIds = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const ids = [];
-    const step = cat === 'all' ? 1 : 7;
-    const start = cat === 'all' ? 0 : Math.max(0, STICKER_CATEGORIES.findIndex((c) => c.id === cat) - 1);
-    for (let i = start; i < TOTAL_STICKERS; i += step) {
-      if (q) {
-        const st = getStickerById(i);
-        if (!st.caption.toLowerCase().includes(q) && !st.category.includes(q)) continue;
-      }
-      ids.push(i);
-      if (q && ids.length >= 200) break;
-    }
-    return ids;
-  }, [cat, query]);
+  const allEmojis = useMemo(() => buildCategorizedEmojis(), []);
 
   const filteredEmojis = useMemo(() => {
-    if (cat === 'all') return unicodeEmojis;
-    return unicodeEmojis.filter((e) => e.category === cat);
-  }, [unicodeEmojis, cat]);
+    const q = query.trim().toLowerCase();
+    return allEmojis.filter((e) => {
+      if (cat !== 'all' && e.category !== cat) return false;
+      if (q && !e.category.includes(q) && !e.hex.toLowerCase().includes(q) && e.char !== q) return false;
+      return true;
+    });
+  }, [allEmojis, cat, query]);
 
-  // Virtualized window for 20,000 stickers
-  const totalRows = Math.ceil(filteredStickerIds.length / COLS);
+  const totalRows = Math.ceil(filteredEmojis.length / COLS);
   const startRow = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - 2);
   const endRow = Math.min(totalRows - 1, Math.ceil((scrollTop + VIEWPORT_HEIGHT) / ROW_HEIGHT) + 2);
 
@@ -74,9 +61,7 @@ export default function StickerEmojiPicker({ onSelectSticker, onSelectEmoji, onC
     const rowItems = [];
     for (let c = 0; c < COLS; c++) {
       const idx = r * COLS + c;
-      if (idx < filteredStickerIds.length) {
-        rowItems.push(getStickerById(filteredStickerIds[idx]));
-      }
+      if (idx < filteredEmojis.length) rowItems.push(filteredEmojis[idx]);
     }
     visibleRows.push({ rowIndex: r, items: rowItems });
   }
@@ -84,21 +69,13 @@ export default function StickerEmojiPicker({ onSelectSticker, onSelectEmoji, onC
   return (
     <div className="gif-picker-card sticker-picker-card">
       <div className="gif-picker-head">
-        <div className="filter-tabs" style={{ flex: 1 }}>
-          <button
-            type="button"
-            className={`filter-tab ${mode === 'stickers' ? 'active' : ''}`}
-            onClick={() => { setMode('stickers'); setScrollTop(0); }}
-          >
-            ✨ Stickers (20K)
-          </button>
-          <button
-            type="button"
-            className={`filter-tab ${mode === 'emojis' ? 'active' : ''}`}
-            onClick={() => { setMode('emojis'); setScrollTop(0); }}
-          >
-            😀 Emojis
-          </button>
+        <div className="settings-search-box" style={{ flex: 1 }}>
+          <Search size={14} />
+          <input
+            placeholder="Filter emojis by category (smileys, food, travel)..."
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setScrollTop(0); }}
+          />
         </div>
         {onClose && (
           <button type="button" className="icon-btn" onClick={onClose}>
@@ -107,19 +84,8 @@ export default function StickerEmojiPicker({ onSelectSticker, onSelectEmoji, onC
         )}
       </div>
 
-      {mode === 'stickers' && (
-        <div className="settings-search-box" style={{ marginBottom: '8px' }}>
-          <Search size={14} />
-          <input
-            placeholder="Search captions (Vibe, Chai, Power, Mast)..."
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setScrollTop(0); }}
-          />
-        </div>
-      )}
-
       <div className="ml-mood-pills" style={{ marginBottom: '8px' }}>
-        {(mode === 'stickers' ? STICKER_CATEGORIES : EMOJI_CATEGORIES).map((c) => (
+        {EMOJI_CATEGORIES.map((c) => (
           <button
             key={c.id}
             type="button"
@@ -135,50 +101,42 @@ export default function StickerEmojiPicker({ onSelectSticker, onSelectEmoji, onC
         ))}
       </div>
 
-      {mode === 'stickers' ? (
-        <div
-          ref={scrollRef}
-          className="sticker-virtual-viewport"
-          onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        >
-          <div style={{ height: `${totalRows * ROW_HEIGHT}px`, position: 'relative' }}>
-            {visibleRows.map((row) => (
-              <div
-                key={row.rowIndex}
-                className="sticker-virtual-row"
-                style={{ top: `${row.rowIndex * ROW_HEIGHT}px` }}
-              >
-                {row.items.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    className="bondly-sticker-tile"
-                    style={{ background: st.gradient }}
-                    onClick={() => onSelectSticker?.(encodeStickerToken(st.id), st)}
-                    title={`#${st.id} · ${st.caption}`}
-                  >
-                    <img src={st.twemojiUrl} alt={st.caption} loading="lazy" />
-                    <span>{st.caption}</span>
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : (
-        <div className="emoji-explorer-grid">
-          {filteredEmojis.map((e, i) => (
-            <button
-              key={i}
-              type="button"
-              className="emoji-cell-btn"
-              onClick={() => onSelectEmoji?.(e.char)}
+      <div
+        ref={scrollRef}
+        className="sticker-virtual-viewport"
+        style={{ height: `${VIEWPORT_HEIGHT}px` }}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      >
+        <div style={{ height: `${totalRows * ROW_HEIGHT}px`, position: 'relative' }}>
+          {visibleRows.map((row) => (
+            <div
+              key={row.rowIndex}
+              style={{
+                position: 'absolute',
+                top: `${row.rowIndex * ROW_HEIGHT}px`,
+                left: 0,
+                right: 0,
+                display: 'grid',
+                gridTemplateColumns: `repeat(${COLS}, 1fr)`,
+                gap: '4px',
+                height: `${ROW_HEIGHT - 4}px`
+              }}
             >
-              {e.char}
-            </button>
+              {row.items.map((e, i) => (
+                <button
+                  key={`${row.rowIndex}-${i}`}
+                  type="button"
+                  className="emoji-cell-btn"
+                  title={`${e.category} · ${e.hex}`}
+                  onClick={() => onSelectEmoji?.(e.char)}
+                >
+                  {e.char}
+                </button>
+              ))}
+            </div>
           ))}
         </div>
-      )}
+      </div>
     </div>
   );
 }
