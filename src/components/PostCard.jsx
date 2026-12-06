@@ -12,7 +12,9 @@ import {
   CornerDownRight,
   Copy,
   Check,
-  BadgeCheck
+  BadgeCheck,
+  MapPin,
+  FlaskConical
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -40,6 +42,34 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [showShareModal, setShowShareModal] = useState(false);
   const [shareCaption, setShareCaption] = useState('');
   const [copied, setCopied] = useState(false);
+  const [doubleTapHeart, setDoubleTapHeart] = useState(false);
+
+  const handleDoubleTapLike = () => {
+    setDoubleTapHeart(true);
+    setTimeout(() => setDoubleTapHeart(false), 750);
+    if (!post.userReaction) {
+      handleReact('love');
+    }
+  };
+
+  const handleVotePoll = async (optionIndex) => {
+    try {
+      const data = await apiRequest(`/api/phase3/posts/${post.id}/vote`, {
+        method: 'POST',
+        body: JSON.stringify({ optionIndex })
+      });
+      setPost(data.post);
+      onUpdated?.(data.post);
+    } catch {}
+  };
+
+  const handlePublishTrial = async () => {
+    try {
+      const data = await apiRequest(`/api/phase3/posts/${post.id}/publish-trial`, { method: 'POST' });
+      setPost(data.post);
+      onUpdated?.(data.post);
+    } catch {}
+  };
 
   // Sync if parent updates post
   React.useEffect(() => {
@@ -178,6 +208,17 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               <span className={`category-tag tag-${post.category || 'post'}`}>
                 {post.category === 'vibe' ? 'Vibe' : post.category === 'fragment' ? 'Fragment' : 'Post'}
               </span>
+              {!!post.is_trial && (
+                <span className="category-tag tag-trial">
+                  <FlaskConical size={11} /> Trial
+                </span>
+              )}
+              {post.feeling && <span className="muted"> · {post.feeling}</span>}
+              {post.location_tag && (
+                <span className="muted">
+                  {' '}· <MapPin size={11} /> {post.location_tag}
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -232,15 +273,61 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         post.content && <p className="post-content">{post.content}</p>
       )}
 
-      {post.media_url && post.media_type === 'image' && (
-        <div className="post-media-wrap">
-          <img src={mediaUrl(post.media_url)} alt="Post media" className="post-media" />
+      {post.media_urls && post.media_urls.length > 1 ? (
+        <div
+          className={`studio-preview-grid count-${Math.min(post.media_urls.length, 4)} post-collage-grid`}
+          onDoubleClick={handleDoubleTapLike}
+        >
+          {post.media_urls.map((u, idx) => (
+            <img key={idx} src={mediaUrl(u)} alt="Post media" />
+          ))}
+          {doubleTapHeart && <div className="double-tap-heart">❤️</div>}
         </div>
+      ) : (
+        post.media_url && post.media_type === 'image' && (
+          <div className="post-media-wrap" onDoubleClick={handleDoubleTapLike} style={{ position: 'relative' }}>
+            <img src={mediaUrl(post.media_url)} alt="Post media" className="post-media" />
+            {doubleTapHeart && <div className="double-tap-heart">❤️</div>}
+          </div>
+        )
       )}
 
       {post.media_url && post.media_type === 'video' && (
         <div className="post-media-wrap">
           <video src={mediaUrl(post.media_url)} controls className="post-media" />
+        </div>
+      )}
+
+      {!!post.is_trial && isOwner && (
+        <div className="trial-banner">
+          <span>🧪 Trial Vibe — currently testing with non-followers</span>
+          <button type="button" className="btn-primary btn-sm" onClick={handlePublishTrial}>
+            Share to Everyone
+          </button>
+        </div>
+      )}
+
+      {post.poll_question && (
+        <div className="poll-box" style={{ marginBottom: '12px' }}>
+          <strong>📊 {post.poll_question}</strong>
+          {(post.poll_options || []).map((opt, idx) => {
+            const votesObj = post.poll_votes || {};
+            const total = Object.keys(votesObj).length;
+            const count = Object.values(votesObj).filter((v) => v === idx).length;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            const voted = votesObj[user?.id] === idx;
+            return (
+              <button
+                key={opt}
+                type="button"
+                className={`poll-option-btn ${voted ? 'voted' : ''}`}
+                onClick={() => handleVotePoll(idx)}
+              >
+                <span>{opt}</span>
+                <span>{pct}% ({count})</span>
+              </button>
+            );
+          })}
         </div>
       )}
 

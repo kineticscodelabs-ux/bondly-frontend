@@ -832,6 +832,17 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                 }
               />
             </div>
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              onClick={async () => {
+                const d = await apiRequest('/api/phase3/algorithm/reset', { method: 'POST' });
+                setSettings((prev) => ({ ...prev, feed_weights: d.feed_weights }));
+                showToast('Feed algorithm reset to defaults');
+              }}
+            >
+              Reset Feed Algorithm
+            </button>
           </div>
         )}
       </section>

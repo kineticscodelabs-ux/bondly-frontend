@@ -12,6 +12,8 @@ import SettingsPage from './pages/SettingsPage';
 import LivePage from './pages/LivePage';
 import GroupsPage from './pages/GroupsPage';
 import AnalyticsPage from './pages/AnalyticsPage';
+import LocalHubPage from './pages/LocalHubPage';
+import CreateStudioModal from './components/CreateStudioModal';
 import CallOverlay from './components/CallOverlay';
 import {
   Home,
@@ -31,7 +33,9 @@ import {
   Monitor,
   Radio,
   Users,
-  BarChart3
+  BarChart3,
+  PlusSquare,
+  Calendar
 } from 'lucide-react';
 
 function MainApp() {
@@ -44,6 +48,7 @@ function MainApp() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
   const [callState, setCallState] = useState(null);
+  const [showStudio, setShowStudio] = useState(false);
   const [themeMode, setThemeMode] = useState(() => localStorage.getItem('bondly_theme') || 'system');
 
   useEffect(() => {
@@ -242,6 +247,13 @@ function MainApp() {
         </nav>
 
         <div className="topbar-right">
+          <button
+            className="btn-primary btn-sm"
+            onClick={() => setShowStudio(true)}
+            title="Open Bondly Create Studio"
+          >
+            <PlusSquare size={16} /> <span className="hide-xs">Create</span>
+          </button>
           <button className="user-pill" onClick={() => openProfile(user.id)}>
             <img src={user.avatar} alt={user.name} className="avatar-xs" />
             <span>{user.name.split(' ')[0]}</span>
@@ -316,6 +328,20 @@ function MainApp() {
                 <Bell size={20} />
                 <span>Notifications</span>
                 {unreadNotifs > 0 && <span className="badge-count">{unreadNotifs}</span>}
+              </button>
+              <button
+                className="sidebar-item"
+                onClick={() => setShowStudio(true)}
+              >
+                <PlusSquare size={20} />
+                <span>Create Studio</span>
+              </button>
+              <button
+                className={`sidebar-item ${page === 'local' ? 'active' : ''}`}
+                onClick={() => setPage('local')}
+              >
+                <Calendar size={20} />
+                <span>Local &amp; Channels</span>
               </button>
               <button
                 className={`sidebar-item ${page === 'live' ? 'active' : ''}`}
@@ -403,6 +429,7 @@ function MainApp() {
           {page === 'live' && <LivePage />}
           {page === 'groups' && <GroupsPage />}
           {page === 'analytics' && <AnalyticsPage />}
+          {page === 'local' && <LocalHubPage onOpenProfile={openProfile} />}
           {page === 'settings' && (
             <SettingsPage
               themeMode={themeMode}
@@ -478,6 +505,12 @@ function MainApp() {
       </nav>
 
       <CallOverlay callState={callState} setCallState={setCallState} />
+      <CreateStudioModal
+        open={showStudio}
+        onClose={() => setShowStudio(false)}
+        onCreated={() => setPage('feed')}
+        onGoLive={() => setPage('live')}
+      />
     </div>
   );
 }

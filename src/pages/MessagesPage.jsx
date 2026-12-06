@@ -20,7 +20,10 @@ import {
   Square,
   Lock,
   Sparkles,
-  Ghost
+  Ghost,
+  KeyRound,
+  Eye,
+  Flame
 } from 'lucide-react';
 
 const MSG_EMOJIS = ['❤️', '👍', '😂', '😮', '🔥'];
@@ -50,13 +53,82 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [vanishMode, setVanishMode] = useState(false);
   const [screenshotBanner, setScreenshotBanner] = useState('');
 
+  // Phase 3: Notes, Chat Lock, View Once, Bondly Blend
+  const [notes, setNotes] = useState([]);
+  const [noteInput, setNoteInput] = useState('');
+  const [unlockedIds, setUnlockedIds] = useState([]);
+  const [unlockCode, setUnlockCode] = useState('');
+  const [hasLockedChats, setHasLockedChats] = useState(false);
+  const [viewOnce, setViewOnce] = useState(false);
+  const [blendVibes, setBlendVibes] = useState(null);
+
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
-  const loadConversations = async () => {
+  const loadConversations = async (unlocked = unlockedIds) => {
     try {
-      const data = await apiRequest('/api/messages/conversations');
+      const qs = unlocked.length ? `?unlocked=${unlocked.join(',')}` : '';
+      const data = await apiRequest(`/api/messages/conversations${qs}`);
       setConversations(data.conversations || []);
+      setHasLockedChats(!!data.hasLockedChats);
+    } catch {}
+  };
+
+  const loadNotes = async () => {
+    try {
+      const d = await apiRequest('/api/phase3/notes');
+      setNotes(d.notes || []);
+    } catch {}
+  };
+
+  useEffect(() => {
+    loadNotes();
+  }, []);
+
+  const handlePostNote = async (e) => {
+    e.preventDefault();
+    if (!noteInput.trim()) return;
+    try {
+      await apiRequest('/api/phase3/notes', {
+        method: 'POST',
+        body: JSON.stringify({ content: noteInput })
+      });
+      setNoteInput('');
+      loadNotes();
+    } catch {}
+  };
+
+  const handleUnlockChats = async (e) => {
+    e.preventDefault();
+    if (!unlockCode.trim()) return;
+    try {
+      const d = await apiRequest('/api/phase3/chat-lock/unlock', {
+        method: 'POST',
+        body: JSON.stringify({ secretCode: unlockCode })
+      });
+      setUnlockedIds(d.unlockedPeerIds || []);
+      setUnlockCode('');
+      loadConversations(d.unlockedPeerIds || []);
+    } catch {}
+  };
+
+  const handleLockCurrentChat = async () => {
+    if (!activeChatUser) return;
+    const code = window.prompt('Set a Secret Code (3+ chars) to hide this chat:');
+    if (!code || code.trim().length < 3) return;
+    await apiRequest('/api/phase3/chat-lock', {
+      method: 'POST',
+      body: JSON.stringify({ peerId: activeChatUser.id, secretCode: code.trim() })
+    });
+    setActiveChatUser(null);
+    loadConversations();
+  };
+
+  const handleOpenBlend = async () => {
+    if (!activeChatUser) return;
+    try {
+      const d = await apiRequest(`/api/phase3/blend/${activeChatUser.id}`);
+      setBlendVibes(d.vibes || []);
     } catch {}
   };
 
@@ -254,6 +326,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           : text;
       formData.append('content', outgoingText);
       if (vanishMode) formData.append('isVanish', 'true');
+      if (viewOnce) formData.append('viewOnce', 'true');
       if (mediaFile) formData.append('media', mediaFile);
       if (replyTo) formData.append('replyToId', replyTo.id);
 
@@ -265,6 +338,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       setText('');
       setMediaFile(null);
       setReplyTo(null);
+      setViewOnce(false);
       setSmartReplies([]);
       socket?.emit('typing:stop', { to: activeChatUser.id });
       loadConversations();
@@ -351,6 +425,35 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       <aside className="conversations-sidebar">
         <div className="conversations-header">
           <h3>Messages</h3>
+          <form onSubmit={handlePostNote} className="otp-input-row" style={{ marginTop: '8px' }}>
+            <input
+              placeholder="Leave a 24h Note..."
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+            />
+            <button type="submit" className="btn-secondary btn-sm">Note</button>
+          </form>
+          {notes.length > 0 && (
+            <div className="notes-strip">
+              {notes.slice(0, 6).map((n) => (
+                <div key={n.id} className="note-bubble-chip" title={n.author_name}>
+                  <img src={mediaUrl(n.author_avatar)} alt="" className="avatar-xs" />
+                  <span>{n.content}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {hasLockedChats && (
+            <form onSubmit={handleUnlockChats} className="otp-input-row" style={{ marginTop: '8px' }}>
+              <input
+                type="password"
+                placeholder="Secret Code to unlock hidden chats"
+                value={unlockCode}
+                onChange={(e) => setUnlockCode(e.target.value)}
+              />
+              <button type="submit" className="btn-secondary btn-sm">Unlock</button>
+            </form>
+          )}
         </div>
         <div className="conversations-list">
           {conversations.map((c) => {
@@ -416,6 +519,20 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               </div>
 
               <div className="chat-header-actions">
+                <button
+                  className="icon-btn-circle"
+                  title="Bondly Blend (Shared Vibe Feed)"
+                  onClick={handleOpenBlend}
+                >
+                  <Flame size={16} />
+                </button>
+                <button
+                  className="icon-btn-circle"
+                  title="Lock Chat with Secret Code"
+                  onClick={handleLockCurrentChat}
+                >
+                  <KeyRound size={16} />
+                </button>
                 <button
                   className={`icon-btn-circle ${vanishMode ? 'active-icon-btn' : ''}`}
                   title="Toggle Vanish Mode (Disappearing Messages)"
@@ -682,6 +799,14 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               </button>
               <button
                 type="button"
+                className={`icon-btn ${viewOnce ? 'active-icon-btn' : ''}`}
+                title="Send as View Once"
+                onClick={() => setViewOnce(!viewOnce)}
+              >
+                <Eye size={17} />
+              </button>
+              <button
+                type="button"
                 className="icon-btn"
                 title="AI Smart Replies"
                 onClick={handleSuggestReplies}
@@ -701,6 +826,32 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           </>
         )}
       </section>
+
+      {blendVibes && (
+        <div className="modal-overlay" onClick={() => setBlendVibes(null)}>
+          <div className="modal-card studio-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Bondly Blend with {activeChatUser?.name}</h3>
+              <button className="icon-btn" onClick={() => setBlendVibes(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body studio-body">
+              {blendVibes.length === 0 ? (
+                <p className="muted">No shared Vibes yet. Upload a Vibe to start your Blend!</p>
+              ) : (
+                blendVibes.map((v) => (
+                  <div key={v.id} className="card">
+                    <strong>{v.author?.name}</strong>
+                    <p>{v.content}</p>
+                    {v.media_url && <video src={mediaUrl(v.media_url)} controls className="preview-media" />}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {forwardMsg && (
         <div className="modal-overlay" onClick={() => setForwardMsg(null)}>
