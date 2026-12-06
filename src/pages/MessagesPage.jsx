@@ -508,6 +508,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                           ? 'Message deleted'
                           : c.lastMessage.content?.startsWith('__BONDLY_POST__:')
                           ? '📩 Shared a post'
+                          : /^https?:\/\/(.*\.gif(\?.*)?$|media[0-9]*\.giphy\.com\/)/i.test(c.lastMessage.content || '')
+                          ? '🎞️ GIF'
                           : c.lastMessage.content || 'Sent media'
                         : 'Start a conversation'}
                     </p>
@@ -679,6 +681,9 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                               <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
                             )}
                             {m.content && (() => {
+                              if (/^https?:\/\/(.*\.gif(\?.*)?$|media[0-9]*\.giphy\.com\/)/i.test(m.content.trim())) {
+                                return <img src={m.content.trim()} alt="GIF" className="chat-media" />;
+                              }
                               if (m.content.startsWith('__BONDLY_POST__:')) {
                                 try {
                                   const sp = JSON.parse(m.content.slice('__BONDLY_POST__:'.length));
@@ -841,9 +846,12 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 onSelect={async (g) => {
                   setShowGifPicker(false);
                   const fd = new FormData();
-                  fd.append('content', g.url);
+                  fd.append('mediaUrl', g.url);
+                  fd.append('mediaType', 'image');
+                  fd.append('content', '');
                   const data = await apiRequest(`/api/messages/${activeChatUser.id}`, { method: 'POST', body: fd });
                   setMessages((prev) => [...prev, data.message]);
+                  loadConversations();
                 }}
                 onClose={() => setShowGifPicker(false)}
               />
