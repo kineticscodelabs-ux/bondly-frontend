@@ -437,7 +437,7 @@ input:focus, textarea:focus {
 }
 
 .topbar-left { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 420px; }
-.logo-btn { display: flex; align-items: center; flex-shrink: 0; }
+.logo-btn { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .topbar-full-logo { height: 44px; width: auto; display: block; }
 .topbar-mobile-icon { height: 34px; width: 34px; object-fit: contain; display: none; }
 
@@ -1733,13 +1733,13 @@ input:focus, textarea:focus {
   flex-wrap: wrap;
 }
 .ent-top-icon {
-  height: 36px;
-  width: 36px;
+  height: 46px;
+  width: 46px;
   object-fit: contain;
   display: block;
 }
 .ent-brand-wordmark {
-  font-size: 1.35rem;
+  font-size: 1.55rem;
   font-weight: 800;
   color: var(--text);
   letter-spacing: -0.02em;
