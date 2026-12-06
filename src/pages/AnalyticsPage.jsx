@@ -97,12 +97,18 @@ export default function AnalyticsPage() {
             <h3 className="section-title">
               <Sparkles size={18} /> AI Content Coach &amp; Prediction
             </h3>
-            <p className="ml-coach-text">{dataAnalysis.aiCoach?.recommendation}</p>
-            <div className="analytics-mix-row" style={{ marginTop: '10px' }}>
-              <span>Peak Hour: <strong>{dataAnalysis.aiCoach?.bestHour}</strong></span>
-              <span>Best Format: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach?.bestFormat}</strong></span>
-              <span>Top Mood: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach?.bestMood}</strong></span>
-            </div>
+            {dataAnalysis.aiCoach ? (
+              <>
+                <p className="ml-coach-text">{dataAnalysis.aiCoach.recommendation}</p>
+                <div className="analytics-mix-row" style={{ marginTop: '10px' }}>
+                  <span>Peak Hour: <strong>{dataAnalysis.aiCoach.bestHour}</strong></span>
+                  <span>Best Format: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach.bestFormat}</strong></span>
+                  <span>Top Mood: <strong style={{ textTransform: 'capitalize' }}>{dataAnalysis.aiCoach.bestMood}</strong></span>
+                </div>
+              </>
+            ) : (
+              <p className="muted">No audience activity yet. Publish posts or Vibes and gather real interactions to unlock AI Coach predictions.</p>
+            )}
           </div>
 
           <div className="card">
@@ -127,7 +133,7 @@ export default function AnalyticsPage() {
                 <div key={h.hour} className="ml-hour-col" title={`${h.label}: score ${h.score}`}>
                   <div
                     className="ml-hour-bar"
-                    style={{ height: `${Math.max(6, Math.round((h.score / maxHourScore) * 100))}%` }}
+                    style={{ height: h.score > 0 ? `${Math.max(8, Math.round((h.score / maxHourScore) * 100))}%` : '2px', opacity: h.score > 0 ? 1 : 0.25 }}
                   />
                   {h.hour % 4 === 0 && <span className="ml-hour-lbl">{h.hour}h</span>}
                 </div>
