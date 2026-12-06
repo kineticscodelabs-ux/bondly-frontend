@@ -430,8 +430,8 @@ function MainApp() {
         </div>
       </header>
 
-      <div className={`app-body ${page === 'messages' || page === 'settings' ? 'full-width' : ''}`}>
-        {page !== 'messages' && page !== 'settings' && (
+      <div className={`app-body ${page === 'messages' || page === 'settings' || page === 'profile' ? 'full-width' : ''}`}>
+        {page !== 'messages' && page !== 'settings' && page !== 'profile' && (
           <aside className="left-sidebar">
             <div className="sidebar-menu">
               <button className="sidebar-item" onClick={() => openProfile(user.id)}>
@@ -592,7 +592,7 @@ function MainApp() {
           )}
         </main>
 
-        {page !== 'messages' && page !== 'settings' && (
+        {page !== 'messages' && page !== 'settings' && page !== 'profile' && (
           <aside className="right-sidebar">
             <div className="card contacts-card">
               <h4>Contacts &amp; Quick Call</h4>
