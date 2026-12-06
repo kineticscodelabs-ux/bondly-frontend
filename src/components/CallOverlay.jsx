@@ -4,7 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api';
 
 const DEFAULT_ICE = {
-  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ]
 };
 
 export default function CallOverlay({ callState, setCallState }) {
@@ -15,13 +18,22 @@ export default function CallOverlay({ callState, setCallState }) {
   const [seconds, setSeconds] = useState(0);
   const [mediaWarning, setMediaWarning] = useState('');
   const iceConfigRef = useRef(DEFAULT_ICE);
+  const iceLoadedRef = useRef(false);
+
+  const ensureIceServers = async () => {
+    if (iceLoadedRef.current) return iceConfigRef.current;
+    try {
+      const d = await apiRequest('/api/analytics/ice-servers');
+      if (Array.isArray(d.iceServers) && d.iceServers.length > 0) {
+        iceConfigRef.current = { iceServers: d.iceServers };
+      }
+      iceLoadedRef.current = true;
+    } catch {}
+    return iceConfigRef.current;
+  };
 
   useEffect(() => {
-    apiRequest('/api/analytics/ice-servers')
-      .then((d) => {
-        if (Array.isArray(d.iceServers)) iceConfigRef.current = { iceServers: d.iceServers };
-      })
-      .catch(() => {});
+    ensureIceServers();
   }, []);
 
   const pcRef = useRef(null);
@@ -50,19 +62,46 @@ export default function CallOverlay({ callState, setCallState }) {
   };
 
   const getMediaStream = async (callType) => {
+    const audioConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true
+    };
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-        video: callType === 'video'
+        audio: audioConstraints,
+        video: callType === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
       });
       localStreamRef.current = stream;
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
+        localVideoRef.current.play?.().catch(() => {});
       }
       return stream;
     } catch (err) {
-      setMediaWarning('Camera/microphone access unavailable — connected in signaling mode.');
+      if (callType === 'video') {
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+          localStreamRef.current = audioOnly;
+          setMediaWarning('Camera unavailable on this device — continuing with voice only.');
+          return audioOnly;
+        } catch {}
+      }
+      setMediaWarning('Microphone/camera permission denied or unavailable.');
       return null;
+    }
+  };
+
+  const attachRemoteMedia = () => {
+    const rs = remoteStreamRef.current;
+    if (!rs) return;
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.srcObject = rs;
+      remoteAudioRef.current.play?.().catch(() => {});
+    }
+    if (remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = rs;
+      remoteVideoRef.current.play?.().catch(() => {});
     }
   };
 
@@ -76,15 +115,20 @@ export default function CallOverlay({ callState, setCallState }) {
       }
     };
 
+    pc.oniceconnectionstatechange = () => {
+      if (pc.iceConnectionState === 'failed') {
+        setMediaWarning('Connection failed on mobile NAT — configure TURN server credentials for cellular relay.');
+      }
+    };
+
     pc.ontrack = (e) => {
-      const [remoteStream] = e.streams;
-      remoteStreamRef.current = remoteStream;
-      if (remoteVideoRef.current) {
-        remoteVideoRef.current.srcObject = remoteStream;
+      if (e.streams && e.streams[0]) {
+        remoteStreamRef.current = e.streams[0];
+      } else {
+        if (!remoteStreamRef.current) remoteStreamRef.current = new MediaStream();
+        remoteStreamRef.current.addTrack(e.track);
       }
-      if (remoteAudioRef.current) {
-        remoteAudioRef.current.srcObject = remoteStream;
-      }
+      attachRemoteMedia();
     };
 
     return pc;
@@ -96,6 +140,8 @@ export default function CallOverlay({ callState, setCallState }) {
 
     let active = true;
     (async () => {
+      await ensureIceServers();
+      if (!active) return;
       const pc = createPeerConnection(callState.peer.id);
       const stream = await getMediaStream(callState.callType);
       if (!active) return;
@@ -170,13 +216,9 @@ export default function CallOverlay({ callState, setCallState }) {
   useEffect(() => {
     if (localVideoRef.current && localStreamRef.current) {
       localVideoRef.current.srcObject = localStreamRef.current;
+      localVideoRef.current.play?.().catch(() => {});
     }
-    if (remoteVideoRef.current && remoteStreamRef.current) {
-      remoteVideoRef.current.srcObject = remoteStreamRef.current;
-    }
-    if (remoteAudioRef.current && remoteStreamRef.current) {
-      remoteAudioRef.current.srcObject = remoteStreamRef.current;
-    }
+    attachRemoteMedia();
   }, [callState?.status, callState?.callType]);
 
   // Call timer
@@ -189,6 +231,9 @@ export default function CallOverlay({ callState, setCallState }) {
   if (!callState) return null;
 
   const acceptIncoming = async () => {
+    // Unlock mobile audio playback during user gesture
+    remoteAudioRef.current?.play?.().catch(() => {});
+    await ensureIceServers();
     const pc = createPeerConnection(callState.peer.id);
     const stream = await getMediaStream(callState.callType);
     if (stream) {
@@ -280,11 +325,11 @@ export default function CallOverlay({ callState, setCallState }) {
   return (
     <div className="call-overlay">
       <div className="call-card">
-        <audio ref={remoteAudioRef} autoPlay />
+        <audio ref={remoteAudioRef} autoPlay playsInline />
 
         {callState.callType === 'video' && callState.status === 'connected' ? (
           <div className="video-stage">
-            <video ref={remoteVideoRef} autoPlay playsInline className="remote-video" />
+            <video ref={remoteVideoRef} autoPlay playsInline muted className="remote-video" />
             <video ref={localVideoRef} autoPlay playsInline muted className="local-video" />
           </div>
         ) : (

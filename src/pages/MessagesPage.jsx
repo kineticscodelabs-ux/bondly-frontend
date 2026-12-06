@@ -66,6 +66,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
+  const peerTypingTimeoutRef = useRef(null);
 
   const loadConversations = async (unlocked = unlockedIds) => {
     try {
@@ -235,6 +236,10 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           (msg.sender_id === user.id && msg.receiver_id === activeChatUser.id))
       ) {
         setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        if (msg.sender_id === activeChatUser.id) {
+          clearTimeout(peerTypingTimeoutRef.current);
+          setPeerTyping(false);
+        }
       }
       loadConversations();
     };
@@ -254,11 +259,20 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     };
 
     const onTypingStart = ({ from }) => {
-      if (activeChatUser?.id === from) setPeerTyping(true);
+      if (activeChatUser?.id === from) {
+        setPeerTyping(true);
+        clearTimeout(peerTypingTimeoutRef.current);
+        peerTypingTimeoutRef.current = setTimeout(() => {
+          setPeerTyping(false);
+        }, 3500);
+      }
     };
 
     const onTypingStop = ({ from }) => {
-      if (activeChatUser?.id === from) setPeerTyping(false);
+      if (activeChatUser?.id === from) {
+        clearTimeout(peerTypingTimeoutRef.current);
+        setPeerTyping(false);
+      }
     };
 
     const onVanishCleared = () => {
@@ -288,6 +302,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       socket.off('message:reaction', onMessageReaction);
       socket.off('typing:start', onTypingStart);
       socket.off('typing:stop', onTypingStop);
+      clearTimeout(peerTypingTimeoutRef.current);
       socket.off('message:vanish_cleared', onVanishCleared);
       socket.off('chat:screenshot_alert', onScreenshotAlert);
     };
@@ -310,8 +325,12 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const handleTyping = (val) => {
     setText(val);
     if (!socket || !activeChatUser) return;
-    socket.emit('typing:start', { to: activeChatUser.id });
     clearTimeout(typingTimeoutRef.current);
+    if (!val.trim()) {
+      socket.emit('typing:stop', { to: activeChatUser.id });
+      return;
+    }
+    socket.emit('typing:start', { to: activeChatUser.id });
     typingTimeoutRef.current = setTimeout(() => {
       socket.emit('typing:stop', { to: activeChatUser.id });
     }, 1200);
