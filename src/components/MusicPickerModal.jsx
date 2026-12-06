@@ -15,9 +15,11 @@ export default function MusicPickerModal({ onClose, onSelect }) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
   const [startSec, setStartSec] = useState(0);
+  const [currentPlaySec, setCurrentPlaySec] = useState(0);
   const [playingId, setPlayingId] = useState(null);
   const [lyrics, setLyrics] = useState('');
   const audioRef = useRef(null);
+  const startSecRef = useRef(0);
 
   const searchTracks = async (q = query, src = source) => {
     const clean = q.trim() || (src === 'itunes' ? 'trending hindi' : 'lofi chill');
@@ -83,11 +85,19 @@ export default function MusicPickerModal({ onClose, onSelect }) {
       return;
     }
     stopAudio();
+    startSecRef.current = customStart;
     const audio = new Audio(track.audioUrl);
-    audio.currentTime = customStart;
+    audio.addEventListener('loadedmetadata', () => {
+      const target = startSecRef.current;
+      if (target > 0 && (!audio.duration || target < audio.duration)) {
+        audio.currentTime = target;
+      }
+    });
     audio.ontimeupdate = () => {
-      if (audio.currentTime >= customStart + 30) {
-        audio.currentTime = customStart;
+      setCurrentPlaySec(Math.floor(audio.currentTime));
+      const s = startSecRef.current;
+      if (audio.currentTime >= s + 30) {
+        audio.currentTime = s;
       }
     };
     audio.onended = () => setPlayingId(null);
@@ -99,6 +109,8 @@ export default function MusicPickerModal({ onClose, onSelect }) {
   const handlePickTrack = async (track) => {
     setSelected(track);
     setStartSec(0);
+    startSecRef.current = 0;
+    setCurrentPlaySec(0);
     setLyrics('');
     togglePlayTrack(track, 0);
     // Optional LrcLib lyrics lookup
@@ -115,10 +127,19 @@ export default function MusicPickerModal({ onClose, onSelect }) {
   };
 
   const handleStartSecChange = (val) => {
-    const next = Number(val);
+    const maxS = selected ? Math.max(0, selected.durationSec - 15) : 0;
+    const next = Math.max(0, Math.min(maxS, Number(val)));
     setStartSec(next);
-    if (audioRef.current && selected && playingId === selected.id) {
-      audioRef.current.currentTime = next;
+    startSecRef.current = next;
+    setCurrentPlaySec(next);
+    if (audioRef.current && selected) {
+      try {
+        audioRef.current.currentTime = next;
+      } catch {}
+      if (playingId !== selected.id) {
+        audioRef.current.play?.().catch(() => {});
+        setPlayingId(selected.id);
+      }
     }
   };
 
@@ -226,22 +247,48 @@ export default function MusicPickerModal({ onClose, onSelect }) {
           {selected && (
             <div className="music-trimmer-box">
               <div className="music-trimmer-header">
-                <span><Scissors size={14} /> Trim 30s Clip: <strong>{formatSec(startSec)} – {formatSec(Math.min(selected.durationSec, startSec + 30))}</strong></span>
-                <span className="muted">{selected.source === 'audius' ? 'Full Track' : 'Official 30s Preview'}</span>
+                <span>
+                  <Scissors size={14} /> Trim 30s Clip:{' '}
+                  <strong>{formatSec(startSec)} – {formatSec(Math.min(selected.durationSec, startSec + 30))}</strong>
+                </span>
+                <span className="muted">
+                  Playing {formatSec(currentPlaySec)} / {formatSec(selected.durationSec)}
+                </span>
               </div>
               {maxStart > 0 && (
-                <input
-                  type="range"
-                  min="0"
-                  max={maxStart}
-                  value={startSec}
-                  onChange={(e) => handleStartSecChange(e.target.value)}
-                  className="music-trim-slider"
-                />
+                <>
+                  <input
+                    type="range"
+                    min="0"
+                    max={maxStart}
+                    step="1"
+                    value={startSec}
+                    onChange={(e) => handleStartSecChange(e.target.value)}
+                    className="music-trim-slider"
+                  />
+                  <div className="ml-mood-pills">
+                    <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(startSec - 15)}>
+                      -15s
+                    </button>
+                    <button type="button" className="ml-mood-pill" onClick={() => handleStartSecChange(startSec + 15)}>
+                      +15s
+                    </button>
+                    {[0, 30, 60, 90].filter((t) => t <= maxStart).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        className={`ml-mood-pill ${startSec === t ? 'active' : ''}`}
+                        onClick={() => handleStartSecChange(t)}
+                      >
+                        {formatSec(t)}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
               {lyrics && <p className="music-lyrics-preview">🎤 {lyrics}</p>}
               <button type="button" className="btn-primary btn-full" onClick={handleConfirm}>
-                <Check size={16} /> Attach &quot;{selected.title}&quot; (30s)
+                <Check size={16} /> Attach &quot;{selected.title}&quot; ({formatSec(startSec)}–{formatSec(Math.min(selected.durationSec, startSec + 30))})
               </button>
             </div>
           )}

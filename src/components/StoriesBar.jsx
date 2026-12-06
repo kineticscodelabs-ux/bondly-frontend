@@ -47,14 +47,50 @@ export default function StoriesBar({ onOpenProfile }) {
 
   const currentGroup = activeGroupIdx !== null ? storyGroups[activeGroupIdx] : null;
   const currentStory = currentGroup ? currentGroup.stories[activeStoryIdx] : null;
+  const storyDurationMs = currentStory?.music?.audioUrl
+    ? Math.max(6000, Math.min(30000, Number(currentStory.music.clipDuration || 30) * 1000))
+    : 6000;
 
   useEffect(() => {
     if (!currentStory || currentStory.media_type === 'video') return;
     const timer = setTimeout(() => {
       handleNextStory();
-    }, 6000);
+    }, storyDurationMs);
     return () => clearTimeout(timer);
-  }, [activeGroupIdx, activeStoryIdx, storyGroups]);
+  }, [activeGroupIdx, activeStoryIdx, storyGroups, storyDurationMs]);
+
+  // Auto-play and cleanly stop story music when story changes or viewer closes
+  useEffect(() => {
+    if (storyAudioRef.current) {
+      storyAudioRef.current.pause();
+      storyAudioRef.current = null;
+    }
+    setStoryMusicPlaying(false);
+
+    if (!currentStory?.music?.audioUrl) return;
+    const start = Number(currentStory.music.startSec || 0);
+    const clipLen = Math.min(30, Number(currentStory.music.clipDuration || 30));
+    const audio = new Audio(currentStory.music.audioUrl);
+
+    audio.addEventListener('loadedmetadata', () => {
+      if (start > 0 && audio.duration > start) {
+        audio.currentTime = start;
+      }
+    });
+    audio.ontimeupdate = () => {
+      if (audio.currentTime >= start + clipLen) {
+        audio.currentTime = start;
+      }
+    };
+    audio.onended = () => setStoryMusicPlaying(false);
+    audio.play().then(() => setStoryMusicPlaying(true)).catch(() => {});
+    storyAudioRef.current = audio;
+
+    return () => {
+      audio.pause();
+      if (storyAudioRef.current === audio) storyAudioRef.current = null;
+    };
+  }, [currentStory?.id]);
 
   const handleNextStory = () => {
     if (!currentGroup) return;
@@ -306,6 +342,7 @@ export default function StoriesBar({ onOpenProfile }) {
                     className={`story-progress-fill ${
                       i < activeStoryIdx ? 'done' : i === activeStoryIdx ? 'active' : ''
                     }`}
+                    style={i === activeStoryIdx ? { transitionDuration: `${storyDurationMs}ms` } : undefined}
                   />
                 </div>
               ))}
