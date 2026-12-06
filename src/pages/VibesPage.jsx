@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
-import { trackEvent } from '../utils/telemetry';
+import { trackEvent, getDeviceContext } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import { Film, Upload, X, Flame, Clock, Sparkles, Maximize2, List } from 'lucide-react';
@@ -119,11 +119,17 @@ export default function VibesPage({ onOpenProfile }) {
         </div>
       </div>
 
-      {/* Background pre-fetch next 3 Vibe videos for zero-lag playback */}
+      {/* Network-adaptive pre-fetching: 3 full videos on Wi-Fi, 1 metadata-only on cellular/Save-Data */}
       <div style={{ display: 'none' }} aria-hidden="true">
-        {vibes.slice(activeReelIdx + 1, activeReelIdx + 4).map((v) =>
-          v.media_url ? <video key={`pre-${v.id}`} src={mediaUrl(v.media_url)} preload="auto" muted /> : null
-        )}
+        {(() => {
+          const ctx = getDeviceContext();
+          const lowBandwidth = ctx.saveData || ctx.networkType === '3g' || ctx.networkType === '2g';
+          const count = lowBandwidth ? 1 : 3;
+          const preloadMode = lowBandwidth ? 'metadata' : 'auto';
+          return vibes.slice(activeReelIdx + 1, activeReelIdx + 1 + count).map((v) =>
+            v.media_url ? <video key={`pre-${v.id}`} src={mediaUrl(v.media_url)} preload={preloadMode} muted /> : null
+          );
+        })()}
       </div>
 
       {loading ? (

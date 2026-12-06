@@ -35,12 +35,13 @@ export function getCurrentScrollVelocity() {
 }
 
 export function getDeviceContext() {
-  if (typeof navigator === 'undefined') return { networkType: 'wifi', deviceType: 'desktop', hour: 12 };
+  if (typeof navigator === 'undefined') return { networkType: 'wifi', deviceType: 'desktop', saveData: false, hour: 12 };
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   const eff = conn?.effectiveType || '4g';
+  const saveData = Boolean(conn?.saveData);
   const networkType = eff === '4g' || !conn?.effectiveType ? 'wifi' : eff;
   const deviceType = typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop';
-  return { networkType, deviceType, hour: new Date().getHours() };
+  return { networkType, deviceType, saveData, hour: new Date().getHours() };
 }
 
 export function onMlProfileUpdate(cb) {
@@ -67,10 +68,11 @@ export function trackEvent(evt) {
     ts: Date.now()
   });
 
+  const flushIntervalMs = ctx.saveData || ctx.networkType === '3g' || ctx.networkType === '2g' ? 20000 : 4500;
   if (queue.length >= 8) {
     flushTelemetry();
   } else if (!flushTimer) {
-    flushTimer = setTimeout(() => flushTelemetry(), 4500);
+    flushTimer = setTimeout(() => flushTelemetry(), flushIntervalMs);
   }
 }
 
