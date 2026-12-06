@@ -18,7 +18,8 @@ import {
   FlaskConical,
   Sparkles,
   EyeOff,
-  Flame
+  Flame,
+  SmilePlus
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -50,6 +51,10 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [dismissedByMl, setDismissedByMl] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(false);
   const [zoomedMedia, setZoomedMedia] = useState(false);
+  const [sharePeers, setSharePeers] = useState([]);
+  const [sentPeerIds, setSentPeerIds] = useState([]);
+  const [storyShared, setStoryShared] = useState(false);
+  const longPressTimerRef = useRef(null);
 
   const cardRef = useRef(null);
   const enterTimeRef = useRef(null);
@@ -145,6 +150,14 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
 
   const handleReact = async (type) => {
     setShowReactions(false);
+    const prevPost = post;
+    const isToggleOff = post.userReaction === type;
+    // Optimistic UI update for instant mobile feedback
+    setPost((p) => ({
+      ...p,
+      userReaction: isToggleOff ? null : type,
+      totalReactions: Math.max(0, (p.totalReactions || 0) + (isToggleOff ? -1 : p.userReaction ? 0 : 1))
+    }));
     try {
       const data = await apiRequest(`/api/posts/${post.id}/react`, {
         method: 'POST',
@@ -153,7 +166,51 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       setPost(data.post);
       onUpdated?.(data.post);
     } catch (err) {
-      console.error(err);
+      setPost(prevPost);
+      alert(err.message || 'Could not update reaction');
+    }
+  };
+
+  const openShareModal = async () => {
+    setShowShareModal(true);
+    setStoryShared(false);
+    try {
+      const d = await apiRequest('/api/users/suggestions');
+      setSharePeers((d.users || []).slice(0, 8));
+    } catch {}
+  };
+
+  const handleSendToBondlyUser = async (peer) => {
+    try {
+      const postUrl = `${window.location.origin}/?post=${post.id}`;
+      const fd = new FormData();
+      fd.append('content', `Shared a post from @${post.author?.username || 'bondly'}: "${(post.content || 'Check this out').slice(0, 80)}"\n${postUrl}`);
+      await apiRequest(`/api/messages/${peer.id}`, { method: 'POST', body: fd });
+      setSentPeerIds((prev) => [...prev, peer.id]);
+      trackEvent({
+        event_type: 'dm_share',
+        entity_type: post.category || 'post',
+        entity_id: post.id,
+        metadata: { creatorId: post.user_id, topics: post.mlMeta?.topics, mood: post.mlMeta?.mood }
+      });
+    } catch (err) {
+      alert(err.message || 'Failed to send');
+    }
+  };
+
+  const handleShareToStory = async () => {
+    try {
+      const fd = new FormData();
+      fd.append('mediaType', 'text');
+      fd.append(
+        'textContent',
+        `Shared @${post.author?.username || 'bondly'}: "${(post.content || 'Check out this post on Bondly!').slice(0, 140)}"`
+      );
+      fd.append('bgColor', 'linear-gradient(135deg, #4f46e5, #ec4899)');
+      await apiRequest('/api/stories', { method: 'POST', body: fd });
+      setStoryShared(true);
+    } catch (err) {
+      alert(err.message || 'Failed to share to story');
     }
   };
 
@@ -573,25 +630,41 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               ))}
             </div>
           )}
-          <button
-            className={`action-btn ${post.userReaction ? 'reacted' : ''}`}
-            onClick={() => handleReact(post.userReaction || 'like')}
-          >
-            {activeReactionObj ? (
-              <span>{activeReactionObj.emoji}</span>
-            ) : (
-              <ThumbsUp size={17} />
-            )}
-            <span>{activeReactionObj ? activeReactionObj.label : 'Like'}</span>
-          </button>
+          <div className="reaction-btn-group">
+            <button
+              type="button"
+              className={`action-btn ${post.userReaction ? 'reacted' : ''}`}
+              onClick={() => handleReact(post.userReaction || 'like')}
+              onTouchStart={() => {
+                longPressTimerRef.current = setTimeout(() => setShowReactions(true), 320);
+              }}
+              onTouchEnd={() => clearTimeout(longPressTimerRef.current)}
+              onTouchMove={() => clearTimeout(longPressTimerRef.current)}
+            >
+              {activeReactionObj ? (
+                <span>{activeReactionObj.emoji}</span>
+              ) : (
+                <ThumbsUp size={17} />
+              )}
+              <span>{activeReactionObj ? activeReactionObj.label : 'Like'}</span>
+            </button>
+            <button
+              type="button"
+              className="action-btn reaction-more-btn"
+              title="Choose reaction"
+              onClick={() => setShowReactions((s) => !s)}
+            >
+              <SmilePlus size={15} />
+            </button>
+          </div>
         </div>
 
-        <button className="action-btn" onClick={() => setShowComments(!showComments)}>
+        <button type="button" className="action-btn" onClick={() => setShowComments(!showComments)}>
           <MessageSquare size={17} />
           <span>Comment</span>
         </button>
 
-        <button className="action-btn" onClick={() => setShowShareModal(true)}>
+        <button type="button" className="action-btn" onClick={openShareModal}>
           <Share2 size={17} />
           <span>Share</span>
         </button>
@@ -718,33 +791,136 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         </div>
       )}
 
-      {showShareModal && (
-        <div className="modal-overlay" onClick={() => setShowShareModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Share Post</h3>
-              <button className="icon-btn" onClick={() => setShowShareModal(false)}>✕</button>
-            </div>
-            <form onSubmit={handleSharePost} className="modal-body">
-              <textarea
-                rows={3}
-                placeholder="Say something about this post (optional)..."
-                value={shareCaption}
-                onChange={(e) => setShareCaption(e.target.value)}
-              />
-              <div className="share-modal-actions">
-                <button type="button" className="btn-ghost" onClick={handleCopyLink}>
-                  {copied ? <Check size={16} /> : <Copy size={16} />}
-                  <span>{copied ? 'Link Copied!' : 'Copy Link'}</span>
-                </button>
-                <button type="submit" className="btn-primary">
-                  Share to Feed
-                </button>
+      {showShareModal && (() => {
+        const postUrl = `${window.location.origin}/?post=${post.id}`;
+        const shareText = `${post.author?.name || 'Bondly'}: ${(post.content || 'Check out this post on Bondly!').slice(0, 140)}`;
+        const encodedUrl = encodeURIComponent(postUrl);
+        const encodedText = encodeURIComponent(`${shareText}\n${postUrl}`);
+        const encodedAiPrompt = encodeURIComponent(`Summarize or react to this social post: "${shareText}" (${postUrl})`);
+
+        const externalPlatforms = [
+          { id: 'wa', label: 'WhatsApp', icon: '💬', href: `https://wa.me/?text=${encodedText}` },
+          { id: 'tg', label: 'Telegram', icon: '✈️', href: `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(shareText)}` },
+          { id: 'fb', label: 'Facebook', icon: '📘', href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}` },
+          {
+            id: 'ig',
+            label: 'Instagram',
+            icon: '📸',
+            onClick: () => {
+              navigator.clipboard?.writeText(`${shareText} ${postUrl}`);
+              window.open('https://www.instagram.com/', '_blank', 'noopener');
+            }
+          },
+          { id: 'x', label: 'X / Twitter', icon: '𝕏', href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodedUrl}` },
+          { id: 'li', label: 'LinkedIn', icon: '💼', href: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}` },
+          { id: 'sms', label: 'Messages / SMS', icon: '📱', href: `sms:?body=${encodedText}` },
+          { id: 'mail', label: 'Email', icon: '✉️', href: `mailto:?subject=${encodeURIComponent('Shared from Bondly')}&body=${encodedText}` },
+          { id: 'gemini', label: 'Gemini AI', icon: '✨', href: `https://gemini.google.com/app?q=${encodedAiPrompt}` },
+          { id: 'chatgpt', label: 'ChatGPT', icon: '🤖', href: `https://chatgpt.com/?q=${encodedAiPrompt}` }
+        ];
+
+        return (
+          <div className="modal-overlay" onClick={() => setShowShareModal(false)}>
+            <div className="modal-card share-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-header">
+                <h3>Share Post</h3>
+                <button className="icon-btn" onClick={() => setShowShareModal(false)}>✕</button>
               </div>
-            </form>
+              <div className="modal-body share-modal-body">
+                {sharePeers.length > 0 && (
+                  <div className="share-section">
+                    <strong className="share-section-title">Send to Bondly Users</strong>
+                    <div className="share-peers-strip">
+                      {sharePeers.map((peer) => {
+                        const isSent = sentPeerIds.includes(peer.id);
+                        return (
+                          <button
+                            key={peer.id}
+                            type="button"
+                            className={`share-peer-chip ${isSent ? 'sent' : ''}`}
+                            onClick={() => !isSent && handleSendToBondlyUser(peer)}
+                          >
+                            <img src={peer.avatar} alt={peer.name} className="avatar-sm" />
+                            <span>{peer.name.split(' ')[0]}</span>
+                            <small>{isSent ? 'Sent ✓' : 'Send'}</small>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <form onSubmit={handleSharePost} className="share-section">
+                  <strong className="share-section-title">Share to Feed or Story</strong>
+                  <textarea
+                    rows={2}
+                    placeholder="Say something about this post (optional)..."
+                    value={shareCaption}
+                    onChange={(e) => setShareCaption(e.target.value)}
+                  />
+                  <div className="share-modal-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary btn-sm"
+                      onClick={handleShareToStory}
+                      disabled={storyShared}
+                    >
+                      {storyShared ? 'Shared to Story ✓' : '📖 Add to Story'}
+                    </button>
+                    <button type="submit" className="btn-primary btn-sm">
+                      🔁 Share to Feed
+                    </button>
+                  </div>
+                </form>
+
+                <div className="share-section">
+                  <strong className="share-section-title">Cross-Platform &amp; AI Apps</strong>
+                  <div className="share-platforms-grid">
+                    {externalPlatforms.map((plat) =>
+                      plat.href ? (
+                        <a
+                          key={plat.id}
+                          href={plat.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="share-platform-btn"
+                        >
+                          <span className="share-plat-icon">{plat.icon}</span>
+                          <span>{plat.label}</span>
+                        </a>
+                      ) : (
+                        <button
+                          key={plat.id}
+                          type="button"
+                          className="share-platform-btn"
+                          onClick={plat.onClick}
+                        >
+                          <span className="share-plat-icon">{plat.icon}</span>
+                          <span>{plat.label}</span>
+                        </button>
+                      )
+                    )}
+                    {typeof navigator !== 'undefined' && navigator.share && (
+                      <button
+                        type="button"
+                        className="share-platform-btn"
+                        onClick={() => navigator.share({ title: 'Bondly Post', text: shareText, url: postUrl }).catch(() => {})}
+                      >
+                        <span className="share-plat-icon">📤</span>
+                        <span>System Share</span>
+                      </button>
+                    )}
+                    <button type="button" className="share-platform-btn" onClick={handleCopyLink}>
+                      <span className="share-plat-icon">{copied ? '✅' : '🔗'}</span>
+                      <span>{copied ? 'Copied!' : 'Copy Link'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </article>
   );
 }
