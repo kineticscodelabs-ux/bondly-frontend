@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest } from '../api';
+import { apiRequest, mediaUrl } from '../api';
+import { trackEvent } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
-import { Film, Upload, X, Flame, Clock, Sparkles } from 'lucide-react';
+import { Film, Upload, X, Flame, Clock, Sparkles, Maximize2, List } from 'lucide-react';
 
 export default function VibesPage({ onOpenProfile }) {
   const { socket } = useAuth();
   const [vibes, setVibes] = useState([]);
   const [sort, setSort] = useState('for_you');
+  const [viewMode, setViewMode] = useState('feed');
+  const [activeReelIdx, setActiveReelIdx] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const [showUpload, setShowUpload] = useState(false);
@@ -105,7 +108,22 @@ export default function VibesPage({ onOpenProfile }) {
           >
             <Flame size={14} /> Most Popular
           </button>
+          <button
+            className={`sort-pill ${viewMode === 'reels' ? 'active' : ''}`}
+            onClick={() => setViewMode(viewMode === 'reels' ? 'feed' : 'reels')}
+            title="Zero-stopping-cues vertical autoplay mode"
+          >
+            {viewMode === 'reels' ? <List size={14} /> : <Maximize2 size={14} />}
+            {viewMode === 'reels' ? 'Card View' : 'Immersive Reels'}
+          </button>
         </div>
+      </div>
+
+      {/* Background pre-fetch next 3 Vibe videos for zero-lag playback */}
+      <div style={{ display: 'none' }} aria-hidden="true">
+        {vibes.slice(activeReelIdx + 1, activeReelIdx + 4).map((v) =>
+          v.media_url ? <video key={`pre-${v.id}`} src={mediaUrl(v.media_url)} preload="auto" muted /> : null
+        )}
       </div>
 
       {loading ? (
@@ -113,6 +131,50 @@ export default function VibesPage({ onOpenProfile }) {
       ) : vibes.length === 0 ? (
         <div className="card empty-state">
           No Vibes yet! Upload the first short video to get started.
+        </div>
+      ) : viewMode === 'reels' ? (
+        <div
+          className="reels-snap-container"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const idx = Math.round(el.scrollTop / Math.max(1, el.clientHeight));
+            if (idx !== activeReelIdx) setActiveReelIdx(idx);
+          }}
+        >
+          {vibes.map((vibe) => (
+            <div key={vibe.id} className="reel-snap-slide">
+              {vibe.media_url ? (
+                <video
+                  src={mediaUrl(vibe.media_url)}
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  controls
+                  className="reel-snap-video"
+                  onVolumeChange={(e) => {
+                    if (!e.currentTarget.muted) {
+                      trackEvent({
+                        event_type: 'video_unmute',
+                        entity_type: 'vibe',
+                        entity_id: vibe.id,
+                        metadata: { creatorId: vibe.user_id, topics: vibe.mlMeta?.topics }
+                      });
+                    }
+                  }}
+                />
+              ) : (
+                <div className="reel-text-fallback">{vibe.content}</div>
+              )}
+              <div className="reel-snap-overlay">
+                <strong className="clickable" onClick={() => onOpenProfile?.(vibe.author?.id)}>
+                  @{vibe.author?.username || 'creator'}
+                </strong>
+                {vibe.mlMeta?.reason && <span className="reel-ml-chip">✨ {vibe.mlMeta.reason}</span>}
+                {vibe.content && <p>{vibe.content}</p>}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div className="vibes-feed">

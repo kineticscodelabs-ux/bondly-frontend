@@ -47,11 +47,15 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [copied, setCopied] = useState(false);
   const [doubleTapHeart, setDoubleTapHeart] = useState(false);
   const [dismissedByMl, setDismissedByMl] = useState(false);
+  const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [zoomedMedia, setZoomedMedia] = useState(false);
 
   const cardRef = useRef(null);
   const enterTimeRef = useRef(null);
   const maxWatchPctRef = useRef(0);
   const videoEndedCountRef = useRef(0);
+  const unmuteTrackedRef = useRef(false);
+  const hadTypedCommentRef = useRef(false);
 
   // Real-time dwell & skip telemetry via IntersectionObserver
   useEffect(() => {
@@ -64,7 +68,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       enterTimeRef.current = null;
       if (dwellMs < 350) return; // ignore micro-scroll flickers
       trackEvent({
-        event_type: dwellMs < 1300 ? 'skip' : 'dwell',
+        event_type: dwellMs < 1000 ? 'fast_swipe' : dwellMs < 1300 ? 'skip' : 'dwell',
         entity_type: post.category || 'post',
         entity_id: post.id,
         dwell_ms: dwellMs,
@@ -358,7 +362,32 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           </div>
         </div>
       ) : (
-        post.content && <p className="post-content">{post.content}</p>
+        post.content && (
+          <p className="post-content">
+            {post.content.length > 180 && !captionExpanded ? (
+              <>
+                {post.content.slice(0, 180)}...{' '}
+                <button
+                  type="button"
+                  className="btn-link-inline"
+                  onClick={() => {
+                    setCaptionExpanded(true);
+                    trackEvent({
+                      event_type: 'caption_expand',
+                      entity_type: post.category || 'post',
+                      entity_id: post.id,
+                      metadata: { creatorId: post.user_id, topics: post.mlMeta?.topics }
+                    });
+                  }}
+                >
+                  See more
+                </button>
+              </>
+            ) : (
+              post.content
+            )}
+          </p>
+        )
       )}
 
       {post.media_urls && post.media_urls.length > 1 ? (
@@ -374,7 +403,24 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       ) : (
         post.media_url && post.media_type === 'image' && (
           <div className="post-media-wrap" onDoubleClick={handleDoubleTapLike} style={{ position: 'relative' }}>
-            <img src={mediaUrl(post.media_url)} alt="Post media" className="post-media" />
+            <img
+              src={mediaUrl(post.media_url)}
+              alt="Post media"
+              className={`post-media ${zoomedMedia ? 'zoomed-media' : ''}`}
+              onClick={() => {
+                const next = !zoomedMedia;
+                setZoomedMedia(next);
+                if (next) {
+                  trackEvent({
+                    event_type: 'image_zoom',
+                    entity_type: post.category || 'post',
+                    entity_id: post.id,
+                    metadata: { creatorId: post.user_id, topics: post.mlMeta?.topics }
+                  });
+                }
+              }}
+              style={{ cursor: 'zoom-in' }}
+            />
             {doubleTapHeart && <div className="double-tap-heart">❤️</div>}
           </div>
         )
@@ -386,6 +432,17 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
             src={mediaUrl(post.media_url)}
             controls
             className="post-media"
+            onVolumeChange={(e) => {
+              if (!e.currentTarget.muted && !unmuteTrackedRef.current) {
+                unmuteTrackedRef.current = true;
+                trackEvent({
+                  event_type: 'video_unmute',
+                  entity_type: post.category || 'vibe',
+                  entity_id: post.id,
+                  metadata: { creatorId: post.user_id, topics: post.mlMeta?.topics }
+                });
+              }
+            }}
             onTimeUpdate={(e) => {
               const v = e.currentTarget;
               if (v.duration > 0) {
@@ -529,7 +586,20 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               type="text"
               placeholder="Write a comment..."
               value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.trim().length >= 8) hadTypedCommentRef.current = true;
+                if (hadTypedCommentRef.current && val.trim().length === 0) {
+                  hadTypedCommentRef.current = false;
+                  trackEvent({
+                    event_type: 'comment_hesitation',
+                    entity_type: post.category || 'post',
+                    entity_id: post.id,
+                    metadata: { creatorId: post.user_id, topics: post.mlMeta?.topics }
+                  });
+                }
+                setCommentText(val);
+              }}
             />
             <button type="submit" className="icon-btn-primary">
               <Send size={15} />

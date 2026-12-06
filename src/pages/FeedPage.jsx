@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { fetchMlProfile, updateMlPreferences, onMlProfileUpdate } from '../utils/telemetry';
+import { fetchMlProfile, updateMlPreferences, onMlProfileUpdate, getDeviceContext } from '../utils/telemetry';
 import StoriesBar from '../components/StoriesBar';
 import CreatePost from '../components/CreatePost';
 import PostCard from '../components/PostCard';
@@ -24,6 +24,7 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   const [sort, setSort] = useState('for_you');
   const [mlProfile, setMlProfile] = useState(null);
   const [activeMood, setActiveMood] = useState('auto');
+  const [pipelineStats, setPipelineStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -49,8 +50,10 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
     setLoading(true);
     try {
       const moodParam = mood && mood !== 'auto' ? `&mood=${mood}` : '';
-      const data = await apiRequest(`/api/posts/feed?category=${cat}&sort=${s}${moodParam}`);
+      const net = getDeviceContext().networkType;
+      const data = await apiRequest(`/api/posts/feed?category=${cat}&sort=${s}${moodParam}&net=${net}`);
       setPosts(data.posts || []);
+      if (data.ml?.pipelineStats) setPipelineStats(data.ml.pipelineStats);
     } catch (err) {
       console.error(err);
     } finally {
@@ -157,6 +160,9 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
           <span className="ml-live-dot" />
           <span>
             Live Mood: <strong>{mlProfile?.effectiveMood || 'chill'}</strong>
+            {pipelineStats && (
+              <span className="muted"> · ⚡ 4-Stage ML ({pipelineStats.stage1Candidates}→{pipelineStats.stage3Diversified} in {pipelineStats.latencyMs}ms)</span>
+            )}
             {mlProfile?.doomScrollDetected && (
               <span className="ml-guard-chip"> · 🛡️ Mindful Dopamine Guard</span>
             )}

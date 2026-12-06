@@ -34,6 +34,15 @@ export function getCurrentScrollVelocity() {
   return currentScrollVelocity;
 }
 
+export function getDeviceContext() {
+  if (typeof navigator === 'undefined') return { networkType: 'wifi', deviceType: 'desktop', hour: 12 };
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  const eff = conn?.effectiveType || '4g';
+  const networkType = eff === '4g' || !conn?.effectiveType ? 'wifi' : eff;
+  const deviceType = typeof window !== 'undefined' && window.innerWidth < 768 ? 'mobile' : 'desktop';
+  return { networkType, deviceType, hour: new Date().getHours() };
+}
+
 export function onMlProfileUpdate(cb) {
   listeners.add(cb);
   return () => listeners.delete(cb);
@@ -50,9 +59,11 @@ export function notifyMlProfile(profile) {
 
 export function trackEvent(evt) {
   if (!getToken()) return;
+  const ctx = getDeviceContext();
   queue.push({
     ...evt,
     scroll_velocity: evt.scroll_velocity ?? getCurrentScrollVelocity(),
+    metadata: { ...(evt.metadata || {}), networkType: ctx.networkType, deviceType: ctx.deviceType },
     ts: Date.now()
   });
 
