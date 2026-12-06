@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiRequest } from './api';
 import { notifyMlProfile, trackEvent } from './utils/telemetry';
 import { playNotificationSound, playMessageSound } from './utils/soundEffects';
+import { registerPushNotifications } from './utils/pushNotifications';
 import AuthPage from './pages/AuthPage';
 import FeedPage from './pages/FeedPage';
 import VibesPage from './pages/VibesPage';
@@ -50,6 +51,21 @@ function MainApp() {
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
   const [callState, setCallState] = useState(null);
+  const [showPushBanner, setShowPushBanner] = useState(
+    () =>
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'default' &&
+      !localStorage.getItem('bondly_push_dismissed')
+  );
+
+  useEffect(() => {
+    if (!user) return;
+    registerPushNotifications(false).then((res) => {
+      if (res?.permission && res.permission !== 'default') {
+        setShowPushBanner(false);
+      }
+    });
+  }, [user?.id]);
 
   useEffect(() => {
     try {
@@ -136,15 +152,23 @@ function MainApp() {
     };
 
     const onIncomingCall = ({ from, offer, callType, caller }) => {
+      const params = new URLSearchParams(window.location.search);
+      const shouldAutoAnswer =
+        params.get('autoAnswer') === '1' &&
+        (!params.get('callFrom') || params.get('callFrom') === from);
+      if (shouldAutoAnswer) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+
       setCallState((prev) => {
-        // If we were reconnecting from a page refresh, auto-accept the fresh offer!
-        if (prev && prev.status === 'reconnecting' && prev.peer?.id === from) {
+        // If we were reconnecting from a page refresh, or tapped Answer on push notification, auto-accept!
+        if (shouldAutoAnswer || (prev && prev.status === 'reconnecting' && prev.peer?.id === from)) {
           return {
             status: 'incoming',
             autoAccept: true,
             callType,
             offer,
-            peer: caller || prev.peer
+            peer: caller || prev?.peer || { id: from, name: 'User', avatar: '' }
           };
         }
         return {
@@ -251,6 +275,44 @@ function MainApp() {
 
   return (
     <div className="app-shell">
+      {showPushBanner && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            padding: '8px 14px',
+            background: 'rgba(37, 99, 235, 0.14)',
+            borderBottom: '1px solid rgba(37, 99, 235, 0.3)',
+            fontSize: '0.84rem'
+          }}
+        >
+          <span>🔔 Enable notifications to receive incoming call alerts even when the app is closed.</span>
+          <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
+            <button
+              type="button"
+              className="btn-primary btn-xs"
+              onClick={async () => {
+                await registerPushNotifications(true);
+                setShowPushBanner(false);
+              }}
+            >
+              Enable
+            </button>
+            <button
+              type="button"
+              className="btn-ghost btn-xs"
+              onClick={() => {
+                localStorage.setItem('bondly_push_dismissed', '1');
+                setShowPushBanner(false);
+              }}
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      )}
       <header className="topbar">
         <div className="topbar-left">
           <button
