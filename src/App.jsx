@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiRequest } from './api';
 import { notifyMlProfile, trackEvent } from './utils/telemetry';
+import { playNotificationSound, playMessageSound } from './utils/soundEffects';
 import AuthPage from './pages/AuthPage';
 import FeedPage from './pages/FeedPage';
 import VibesPage from './pages/VibesPage';
@@ -127,6 +128,11 @@ function MainApp() {
     const onNotif = (notif) => {
       setNotifications((prev) => [notif, ...prev]);
       setUnreadNotifs((c) => c + 1);
+      if (notif?.type === 'message') {
+        playMessageSound();
+      } else {
+        playNotificationSound();
+      }
     };
 
     const onIncomingCall = ({ from, offer, callType, caller }) => {

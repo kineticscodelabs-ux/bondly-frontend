@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../api';
+import { startCallRingtone, stopCallRingtone } from '../utils/soundEffects';
 
 const DEFAULT_ICE = {
   iceServers: [
@@ -73,6 +74,7 @@ export default function CallOverlay({ callState, setCallState }) {
   const pendingCandidates = useRef([]);
 
   const cleanup = () => {
+    stopCallRingtone();
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
@@ -290,6 +292,16 @@ export default function CallOverlay({ callState, setCallState }) {
     }
     attachRemoteMedia();
   }, [callState?.status, callState?.callType, speakerOn]);
+
+  // Call ringtone for incoming / calling states
+  useEffect(() => {
+    if (callState?.status === 'incoming' || callState?.status === 'calling') {
+      startCallRingtone();
+    } else {
+      stopCallRingtone();
+    }
+    return () => stopCallRingtone();
+  }, [callState?.status]);
 
   // Call timer
   useEffect(() => {

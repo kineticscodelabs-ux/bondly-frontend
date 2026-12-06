@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
+import { playMessageSound } from '../utils/soundEffects';
 import { useAuth } from '../context/AuthContext';
 import { encryptMessage, decryptMessage, isEncryptedPayload } from '../utils/e2ee';
 import GifPicker from '../components/GifPicker';
@@ -230,6 +231,9 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
     if (!socket) return;
 
     const onNewMessage = (msg) => {
+      if (msg.sender_id !== user?.id) {
+        playMessageSound();
+      }
       if (
         activeChatUser &&
         ((msg.sender_id === activeChatUser.id && msg.receiver_id === user.id) ||
