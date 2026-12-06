@@ -3170,3 +3170,63 @@ input:focus, textarea:focus {
   line-height: 1.45;
   white-space: pre-wrap;
 }
+
+/* Profile Followers/Following Links, Suggestions & Pin/Arrange Bar */
+.profile-stat-link {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.profile-stat-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.profile-suggestions-card {
+  padding: 14px;
+}
+.profile-sugg-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.profile-sugg-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 112px;
+  padding: 10px 8px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  text-align: center;
+}
+.profile-post-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.profile-post-arrange-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.pinned-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+.arrange-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}

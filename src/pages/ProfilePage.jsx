@@ -3,7 +3,7 @@ import { apiRequest, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import CreatePost from '../components/CreatePost';
-import { MapPin, Edit3, UserPlus, UserCheck, MessageCircle, Phone, Video, Camera, X, ShieldCheck } from 'lucide-react';
+import { MapPin, Edit3, UserPlus, UserCheck, MessageCircle, Phone, Video, Camera, X, ShieldCheck, Pin, ArrowUp, ArrowDown } from 'lucide-react';
 
 export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpenProfile }) {
   const { user: currentUser, setUser: setCurrentUser } = useAuth();
@@ -31,17 +31,81 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   const [twoFaTarget, setTwoFaTarget] = useState('');
   const [saving2FA, setSaving2FA] = useState(false);
 
+  // Followers / Following tracker modal & Suggestions
+  const [followModal, setFollowModal] = useState(null);
+  const [followListLoading, setFollowListLoading] = useState(false);
+  const [suggestions, setSuggestions] = useState([]);
+
   const loadProfile = async () => {
     setLoading(true);
     try {
       const data = await apiRequest(`/api/users/${targetId}`);
       setProfile(data.user);
       setPosts(data.posts || []);
+      apiRequest('/api/users/suggestions')
+        .then((s) => setSuggestions((s.users || []).filter((u) => u.id !== targetId).slice(0, 6)))
+        .catch(() => {});
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const openFollowModal = async (kind) => {
+    setFollowModal({ title: kind === 'followers' ? 'Followers' : 'Following', kind, users: [] });
+    setFollowListLoading(true);
+    try {
+      const d = await apiRequest(`/api/users/${targetId}/${kind}`);
+      setFollowModal({ title: kind === 'followers' ? 'Followers' : 'Following', kind, users: d.users || [] });
+    } catch {} finally {
+      setFollowListLoading(false);
+    }
+  };
+
+  const handleToggleFollowUser = async (uid) => {
+    try {
+      const d = await apiRequest(`/api/users/${uid}/follow`, { method: 'POST' });
+      setFollowModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              users: prev.users.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u))
+            }
+          : null
+      );
+      setSuggestions((prev) => prev.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u)));
+      if (isOwnProfile && d.followingCount !== undefined) {
+        setProfile((prev) => (prev ? { ...prev, followingCount: d.followingCount } : prev));
+      }
+    } catch {}
+  };
+
+  const handlePinPost = async (postId) => {
+    try {
+      const d = await apiRequest(`/api/posts/${postId}/pin`, { method: 'POST' });
+      setPosts((prev) => {
+        const updated = prev.map((x) => (x.id === postId ? d.post : x));
+        return [...updated].sort((a, b) => (b.is_pinned || 0) - (a.is_pinned || 0));
+      });
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
+  const handleMovePost = async (postId, direction) => {
+    const idx = posts.findIndex((p) => p.id === postId);
+    const swapIdx = idx + direction;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= posts.length) return;
+    const next = [...posts];
+    [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+    setPosts(next);
+    try {
+      await apiRequest('/api/posts/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ orderedIds: next.map((p) => p.id) })
+      });
+    } catch {}
   };
 
   useEffect(() => {
@@ -206,8 +270,12 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                 </span>
               )}
               <span><strong>{posts.length}</strong> Posts</span>
-              <span><strong>{profile.followersCount}</strong> Followers</span>
-              <span><strong>{profile.followingCount}</strong> Following</span>
+              <button type="button" className="profile-stat-link" onClick={() => openFollowModal('followers')}>
+                <strong>{profile.followersCount}</strong> Followers
+              </button>
+              <button type="button" className="profile-stat-link" onClick={() => openFollowModal('following')}>
+                <strong>{profile.followingCount}</strong> Following
+              </button>
             </div>
           </div>
         </div>
@@ -228,6 +296,36 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
         </div>
       </div>
 
+      {suggestions.length > 0 && (
+        <div className="card profile-suggestions-card">
+          <div className="profile-sugg-header">
+            <strong>People You May Know</strong>
+            <span className="muted">AI Vibe Matched</span>
+          </div>
+          <div className="share-peers-strip">
+            {suggestions.map((u) => (
+              <div key={u.id} className="profile-sugg-item">
+                <img
+                  src={mediaUrl(u.avatar)}
+                  alt={u.name}
+                  className="avatar-md clickable"
+                  onClick={() => onOpenProfile?.(u.id)}
+                />
+                <strong className="clickable" onClick={() => onOpenProfile?.(u.id)}>{u.name.split(' ')[0]}</strong>
+                {u.compatibilityScore && <small className="muted">{u.compatibilityScore}% Match</small>}
+                <button
+                  type="button"
+                  className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                  onClick={() => handleToggleFollowUser(u.id)}
+                >
+                  {u.isFollowing ? 'Following' : 'Follow'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {isOwnProfile && tab !== 'media' && (
         <CreatePost
           defaultCategory={tab === 'fragments' ? 'fragment' : 'post'}
@@ -240,13 +338,32 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
           <div className="card empty-state">No {tab} yet.</div>
         ) : (
           displayedList.map((p) => (
-            <PostCard
-              key={p.id}
-              post={p}
-              onUpdated={(u) => setPosts((prev) => prev.map((x) => (x.id === u.id ? u : x)))}
-              onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}
-              onOpenProfile={onOpenProfile}
-            />
+            <div key={p.id} className="profile-post-wrap">
+              {(isOwnProfile || p.is_pinned) && (
+                <div className="profile-post-arrange-bar">
+                  {!!p.is_pinned && <span className="pinned-badge">📌 Pinned</span>}
+                  {isOwnProfile && (
+                    <div className="arrange-btns">
+                      <button type="button" className="btn-ghost btn-sm" onClick={() => handlePinPost(p.id)}>
+                        <Pin size={13} /> {p.is_pinned ? 'Unpin' : 'Pin'}
+                      </button>
+                      <button type="button" className="icon-btn" title="Move Up" onClick={() => handleMovePost(p.id, -1)}>
+                        <ArrowUp size={14} />
+                      </button>
+                      <button type="button" className="icon-btn" title="Move Down" onClick={() => handleMovePost(p.id, 1)}>
+                        <ArrowDown size={14} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              <PostCard
+                post={p}
+                onUpdated={(u) => setPosts((prev) => prev.map((x) => (x.id === u.id ? u : x)))}
+                onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}
+                onOpenProfile={onOpenProfile}
+              />
+            </div>
           ))
         )
       ) : (
@@ -361,6 +478,55 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                 {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {followModal && (
+        <div className="modal-overlay" onClick={() => setFollowModal(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>{followModal.title}</h3>
+              <button className="icon-btn" onClick={() => setFollowModal(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              {followListLoading ? (
+                <p className="muted">Loading {followModal.title.toLowerCase()}...</p>
+              ) : followModal.users.length === 0 ? (
+                <p className="muted">No {followModal.title.toLowerCase()} yet.</p>
+              ) : (
+                <div className="relation-list">
+                  {followModal.users.map((u) => (
+                    <div key={u.id} className="relation-row">
+                      <div
+                        className="relation-user clickable"
+                        onClick={() => {
+                          setFollowModal(null);
+                          onOpenProfile?.(u.id);
+                        }}
+                      >
+                        <img src={mediaUrl(u.avatar)} alt={u.name} className="avatar-sm" />
+                        <div>
+                          <strong>{u.name}</strong>
+                          <span className="muted">@{u.username}</span>
+                        </div>
+                      </div>
+                      {u.id !== currentUser?.id && (
+                        <button
+                          type="button"
+                          className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                          onClick={() => handleToggleFollowUser(u.id)}
+                        >
+                          {u.isFollowing ? 'Unfollow' : 'Follow'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
