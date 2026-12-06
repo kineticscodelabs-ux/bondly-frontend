@@ -935,6 +935,33 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                 )}
 
                 <hr className="settings-divider" />
+                <h4>Self-Optimizing SGD Action Weights (Model v{mlProfile.modelVersion || 1})</h4>
+                <p className="muted">
+                  Auto-tuned via online gradient descent on your {mlProfile.embeddingDims || 64}-dim semantic vector &amp; behavior signals:
+                </p>
+                {mlProfile.actionWeights && (
+                  <div className="ml-dna-topics" style={{ marginBottom: '12px' }}>
+                    <span className="ml-dna-chip">Watch: {mlProfile.actionWeights.wWatch}</span>
+                    <span className="ml-dna-chip">DM Share: {mlProfile.actionWeights.wDmShare}</span>
+                    <span className="ml-dna-chip">Comment: {mlProfile.actionWeights.wComment}</span>
+                    <span className="ml-dna-chip">Like: {mlProfile.actionWeights.wLike}</span>
+                    <span className="ml-dna-chip">Skip Penalty: -{mlProfile.actionWeights.wSkip}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn-primary btn-sm"
+                  style={{ marginBottom: '12px' }}
+                  onClick={async () => {
+                    const res = await apiRequest('/api/ml/train', { method: 'POST' });
+                    if (res?.profile) setMlProfile(res.profile);
+                    showToast(`SGD retrained -> Model v${res?.modelVersion || ''}`);
+                  }}
+                >
+                  Run SGD Model Retrain
+                </button>
+
+                <hr className="settings-divider" />
                 <h4>Dopamine Pacing Mode</h4>
                 <p className="muted">Control how the feed balances high-energy discovery vs calm mindful content.</p>
                 <div className="theme-picker-row">
