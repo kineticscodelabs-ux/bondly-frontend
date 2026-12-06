@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type, Music, Play, Pause } from 'lucide-react';
 
 const GRADIENTS = [
   'linear-gradient(135deg, #6366f1, #ec4899)',
@@ -20,6 +20,8 @@ export default function StoriesBar({ onOpenProfile }) {
   const [activeStoryIdx, setActiveStoryIdx] = useState(0);
   const [replyText, setReplyText] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [storyMusicPlaying, setStoryMusicPlaying] = useState(false);
+  const storyAudioRef = useRef(null);
 
   // Create story modal state
   const [showCreate, setShowCreate] = useState(false);
@@ -334,6 +336,36 @@ export default function StoriesBar({ onOpenProfile }) {
                 </button>
               </div>
             </div>
+
+            {currentStory.music?.audioUrl && (
+              <div
+                className={`story-music-pill ${storyMusicPlaying ? 'playing' : ''}`}
+                onClick={() => {
+                  if (storyMusicPlaying) {
+                    storyAudioRef.current?.pause();
+                    setStoryMusicPlaying(false);
+                  } else {
+                    const start = Number(currentStory.music.startSec || 0);
+                    if (!storyAudioRef.current || storyAudioRef.current.src !== currentStory.music.audioUrl) {
+                      storyAudioRef.current?.pause();
+                      const a = new Audio(currentStory.music.audioUrl);
+                      a.ontimeupdate = () => {
+                        if (a.currentTime >= start + 30) a.currentTime = start;
+                      };
+                      a.onended = () => setStoryMusicPlaying(false);
+                      storyAudioRef.current = a;
+                    }
+                    storyAudioRef.current.currentTime = start;
+                    storyAudioRef.current.play().catch(() => {});
+                    setStoryMusicPlaying(true);
+                  }
+                }}
+              >
+                <Music size={14} />
+                <span>{currentStory.music.title} — {currentStory.music.artist}</span>
+                {storyMusicPlaying ? <Pause size={14} /> : <Play size={14} />}
+              </div>
+            )}
 
             <div
               className="story-viewer-content"

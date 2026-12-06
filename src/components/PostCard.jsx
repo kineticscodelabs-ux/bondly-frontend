@@ -19,7 +19,10 @@ import {
   Sparkles,
   EyeOff,
   Flame,
-  SmilePlus
+  SmilePlus,
+  Music,
+  Play,
+  Pause
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -54,7 +57,38 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [sharePeers, setSharePeers] = useState([]);
   const [sentPeerIds, setSentPeerIds] = useState([]);
   const [storyShared, setStoryShared] = useState(false);
+  const [musicPlaying, setMusicPlaying] = useState(false);
   const longPressTimerRef = useRef(null);
+  const musicAudioRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      musicAudioRef.current?.pause();
+    };
+  }, []);
+
+  const togglePostMusic = () => {
+    if (!post.music?.audioUrl) return;
+    if (musicPlaying) {
+      musicAudioRef.current?.pause();
+      setMusicPlaying(false);
+      return;
+    }
+    const start = Number(post.music.startSec || 0);
+    if (!musicAudioRef.current) {
+      const a = new Audio(post.music.audioUrl);
+      a.ontimeupdate = () => {
+        if (a.currentTime >= start + 30) a.currentTime = start;
+      };
+      a.onended = () => setMusicPlaying(false);
+      musicAudioRef.current = a;
+    }
+    if (musicAudioRef.current.currentTime < start || musicAudioRef.current.currentTime >= start + 30) {
+      musicAudioRef.current.currentTime = start;
+    }
+    musicAudioRef.current.play().catch(() => {});
+    setMusicPlaying(true);
+  };
 
   const cardRef = useRef(null);
   const enterTimeRef = useRef(null);
@@ -420,6 +454,23 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         <div className={`ml-reason-pill ${post.mlMeta.doomScrollGuard ? 'guard' : ''}`}>
           <Sparkles size={12} />
           <span>{post.mlMeta.reason}</span>
+        </div>
+      )}
+
+      {post.music?.audioUrl && (
+        <div className={`post-music-pill ${musicPlaying ? 'playing' : ''}`} onClick={togglePostMusic}>
+          {post.music.coverUrl ? (
+            <img src={post.music.coverUrl} alt={post.music.title} className="post-music-cover" />
+          ) : (
+            <Music size={15} />
+          )}
+          <div className="post-music-info">
+            <strong>{post.music.title}</strong>
+            <span>{post.music.artist}</span>
+          </div>
+          <button type="button" className="icon-btn-circle">
+            {musicPlaying ? <Pause size={14} /> : <Play size={14} />}
+          </button>
         </div>
       )}
 

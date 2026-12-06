@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { apiRequest } from '../api';
 import { INSTAGRAM_FILTERS, buildFilterString, bakeFilteredImage } from '../utils/imageFilters';
 import GifPicker from './GifPicker';
+import MusicPickerModal from './MusicPickerModal';
 import {
   X,
   Image,
@@ -73,6 +74,10 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
   const [countdownLabel, setCountdownLabel] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
 
+  // Music Picker (30s clip)
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -93,6 +98,8 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
     setCollabUsername('');
     setAmaQuestion('');
     setScheduledFor('');
+    setSelectedMusic(null);
+    setShowMusicPicker(false);
     setIsTrial(false);
     setStoryFont('modern');
     setMusicTag('');
@@ -147,6 +154,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           fd.append('countdownAt', String(Date.now() + 86400000));
         }
         if (linkUrl.trim()) fd.append('linkUrl', linkUrl.trim());
+        if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
         await apiRequest('/api/stories', { method: 'POST', body: fd });
         resetAll();
         onCreated?.('story');
@@ -187,6 +195,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
       if (collabUsername.trim()) fd.append('collabUsername', collabUsername.trim());
       if (amaQuestion.trim()) fd.append('amaQuestion', amaQuestion.trim());
       if (scheduledFor) fd.append('scheduledAt', String(new Date(scheduledFor).getTime()));
+      if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
 
       const d = await apiRequest('/api/posts', { method: 'POST', body: fd });
       resetAll();
@@ -458,11 +467,35 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
             </>
           )}
 
+          <div style={{ marginBottom: '12px' }}>
+            {selectedMusic ? (
+              <div className="attached-music-chip">
+                <span>🎵 {selectedMusic.title} — {selectedMusic.artist} (30s)</span>
+                <button type="button" className="icon-btn" onClick={() => setSelectedMusic(null)}>
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setShowMusicPicker(true)}>
+                <Music size={14} /> Add Song / 30s Music Clip
+              </button>
+            )}
+          </div>
+
           <button type="submit" className="btn-primary btn-full" disabled={submitting}>
             {submitting ? 'Publishing...' : `Publish ${tab.charAt(0).toUpperCase() + tab.slice(1)}`}
           </button>
         </form>
       </div>
+      {showMusicPicker && (
+        <MusicPickerModal
+          onClose={() => setShowMusicPicker(false)}
+          onSelect={(track) => {
+            setSelectedMusic(track);
+            setShowMusicPicker(false);
+          }}
+        />
+      )}
     </div>
   );
 }

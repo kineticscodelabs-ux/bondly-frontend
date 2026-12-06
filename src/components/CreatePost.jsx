@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Image, Video, X, Send, Sparkles, Clock, Users, HelpCircle } from 'lucide-react';
+import { Image, Video, X, Send, Sparkles, Clock, Users, HelpCircle, Music } from 'lucide-react';
+import MusicPickerModal from './MusicPickerModal';
 
 export default function CreatePost({ onPostCreated, defaultCategory = 'fragment' }) {
   const { user } = useAuth();
@@ -16,6 +17,8 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
   const [scheduledFor, setScheduledFor] = useState('');
   const [collabUsername, setCollabUsername] = useState('');
   const [amaQuestion, setAmaQuestion] = useState('');
+  const [showMusicPicker, setShowMusicPicker] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState(null);
 
   const handleAiCaption = async () => {
     setGeneratingAi(true);
@@ -66,6 +69,9 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
       if (amaQuestion.trim()) {
         formData.append('amaQuestion', amaQuestion.trim());
       }
+      if (selectedMusic) {
+        formData.append('music', JSON.stringify(selectedMusic));
+      }
       const data = await apiRequest('/api/posts', {
         method: 'POST',
         body: formData
@@ -74,6 +80,7 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
       setScheduledFor('');
       setCollabUsername('');
       setAmaQuestion('');
+      setSelectedMusic(null);
       setShowExtras(false);
       clearMedia();
       if (data.scheduled) {
@@ -126,6 +133,10 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
               <span>Vibe (Video)</span>
               <input type="file" accept="video/*" hidden onChange={handleFileSelect} />
             </label>
+            <button type="button" className="upload-chip" onClick={() => setShowMusicPicker(true)}>
+              <Music size={18} style={{ color: '#8b5cf6' }} />
+              <span>{selectedMusic ? 'Change Song' : 'Music'}</span>
+            </button>
             {!mediaFile && (
               <div className="category-toggle-pill" title="Choose whether text goes to Fragments or Posts">
                 <button
@@ -174,6 +185,14 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
             </button>
           </div>
         </div>
+        {selectedMusic && (
+          <div className="attached-music-chip" style={{ marginTop: '8px' }}>
+            <span>🎵 {selectedMusic.title} — {selectedMusic.artist} (30s)</span>
+            <button type="button" className="icon-btn" onClick={() => setSelectedMusic(null)}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {showExtras && (
           <div className="create-extras-grid">
             <div className="form-group">
@@ -205,6 +224,15 @@ export default function CreatePost({ onPostCreated, defaultCategory = 'fragment'
           </div>
         )}
       </form>
+      {showMusicPicker && (
+        <MusicPickerModal
+          onClose={() => setShowMusicPicker(false)}
+          onSelect={(track) => {
+            setSelectedMusic(track);
+            setShowMusicPicker(false);
+          }}
+        />
+      )}
     </div>
   );
 }
