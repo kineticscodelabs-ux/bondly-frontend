@@ -197,7 +197,10 @@ export default function StoriesBar({ onOpenProfile }) {
                   <p className="story-thumb-text">{latest.text_content}</p>
                 )}
               </div>
-              <div className="story-avatar-ring">
+              <div
+                className="story-avatar-ring"
+                style={latest.audience === 'close_friends' ? { borderColor: '#22c55e' } : undefined}
+              >
                 <img src={group.user.avatar} alt={group.user.name} />
               </div>
               <span className="story-author-name">{group.user.name}</span>
@@ -347,6 +350,72 @@ export default function StoriesBar({ onOpenProfile }) {
               {currentStory.media_type !== 'text' && currentStory.text_content && (
                 <div className="story-caption-overlay">{currentStory.text_content}</div>
               )}
+
+              {/* Interactive Story Stickers */}
+              <div className="story-stickers-overlay">
+                {currentStory.sticker_poll_q && (
+                  <div className="story-sticker-card">
+                    <strong>📊 {currentStory.sticker_poll_q}</strong>
+                    <div className="story-sticker-poll-opts">
+                      {(currentStory.sticker_poll_opts || []).map((opt, idx) => {
+                        const votesObj = currentStory.sticker_poll_votes || {};
+                        const count = Object.values(votesObj).filter((v) => v === idx).length;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={async () => {
+                              await apiRequest(`/api/phase3/stories/${currentStory.id}/vote`, {
+                                method: 'POST',
+                                body: JSON.stringify({ optionIndex: idx })
+                              }).catch(() => {});
+                              setFeedbackMsg(`Voted: ${opt}`);
+                              loadStories();
+                            }}
+                          >
+                            {opt} ({count})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {currentStory.countdown_label && (
+                  <div className="story-sticker-pill">
+                    ⏳ {currentStory.countdown_label} · 24h Countdown
+                  </div>
+                )}
+
+                {currentStory.link_url && (
+                  <a
+                    href={currentStory.link_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="story-sticker-pill"
+                  >
+                    🔗 {currentStory.link_url.replace(/^https?:\/\//, '').slice(0, 28)}
+                  </a>
+                )}
+
+                <div className="story-emoji-slider-wrap">
+                  <span>Rate Vibe 🔥</span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    defaultValue="80"
+                    onMouseUp={async (e) => {
+                      const val = e.target.value;
+                      await apiRequest(`/api/phase3/stories/${currentStory.id}/slider`, {
+                        method: 'POST',
+                        body: JSON.stringify({ value: val })
+                      }).catch(() => {});
+                      setFeedbackMsg(`Rated ${val}% 🔥`);
+                    }}
+                  />
+                </div>
+              </div>
 
               <button className="story-nav-btn right" onClick={handleNextStory}>
                 <ChevronRight size={26} />

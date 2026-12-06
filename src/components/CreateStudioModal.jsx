@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { apiRequest } from '../api';
+import { INSTAGRAM_FILTERS, buildFilterString, bakeFilteredImage } from '../utils/imageFilters';
+import GifPicker from './GifPicker';
 import {
   X,
   Image,
@@ -13,17 +15,10 @@ import {
   FlaskConical,
   Radio,
   Star,
-  Link2
+  Link2,
+  Music,
+  SlidersHorizontal
 } from 'lucide-react';
-
-const FILTERS = [
-  { id: 'none', label: 'Normal', css: 'none' },
-  { id: 'vivid', label: 'Vivid', css: 'saturate(1.45) contrast(1.08)' },
-  { id: 'warm', label: 'Warm', css: 'sepia(0.28) saturate(1.25)' },
-  { id: 'bw', label: 'B&W', css: 'grayscale(1) contrast(1.15)' },
-  { id: 'vintage', label: 'Vintage', css: 'sepia(0.45) contrast(0.95) brightness(0.96)' },
-  { id: 'cinema', label: 'Cinema', css: 'contrast(1.22) saturate(0.88) brightness(0.95)' }
-];
 
 const FEELINGS = ['', '💻 Building', '🎧 Listening to music', '✈️ Traveling', '☕ Coffee time', '🔥 Feeling hyped', '🌙 Late night thoughts'];
 
@@ -34,12 +29,29 @@ const STORY_GRADIENTS = [
   'linear-gradient(135deg, #111827, #374151)'
 ];
 
+const STORY_FONTS = [
+  { id: 'modern', label: 'Modern' },
+  { id: 'neon', label: 'Neon' },
+  { id: 'typewriter', label: 'Typewriter' },
+  { id: 'serif', label: 'Bold Serif' }
+];
+
+const MUSIC_TAGS = ['', '🎧 Lo-Fi Chill', '🔥 Party Beats', '🎹 Acoustic', '🚀 Deep Focus'];
+
 export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }) {
   const [tab, setTab] = useState('post'); // 'post' | 'fragment' | 'vibe' | 'story'
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState([]);
+
+  // Instagram Filters & Adjustments
   const [filterId, setFilterId] = useState('none');
+  const [adj, setAdj] = useState({ brightness: 100, contrast: 100, saturate: 100 });
+  const [showAdj, setShowAdj] = useState(false);
+
+  // GIF Picker
+  const [showGifs, setShowGifs] = useState(false);
+  const [selectedGif, setSelectedGif] = useState(null);
 
   // Post extras
   const [feeling, setFeeling] = useState('');
@@ -54,6 +66,8 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
   // Story extras
   const [storyBg, setStoryBg] = useState(STORY_GRADIENTS[0]);
   const [storyAudience, setStoryAudience] = useState('public');
+  const [storyFont, setStoryFont] = useState('modern');
+  const [musicTag, setMusicTag] = useState('');
   const [storyPollQ, setStoryPollQ] = useState('');
   const [storyPollOpts, setStoryPollOpts] = useState('');
   const [countdownLabel, setCountdownLabel] = useState('');
@@ -69,6 +83,9 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
     setFiles([]);
     setPreviews([]);
     setFilterId('none');
+    setAdj({ brightness: 100, contrast: 100, saturate: 100 });
+    setSelectedGif(null);
+    setShowGifs(false);
     setFeeling('');
     setLocationTag('');
     setPollQ('');
@@ -77,6 +94,8 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
     setAmaQuestion('');
     setScheduledFor('');
     setIsTrial(false);
+    setStoryFont('modern');
+    setMusicTag('');
     setStoryPollQ('');
     setStoryPollOpts('');
     setCountdownLabel('');
@@ -86,6 +105,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
   const handleFiles = (e) => {
     const list = Array.from(e.target.files || []).slice(0, 6);
     setFiles(list);
+    setSelectedGif(null);
     setPreviews(list.map((f) => ({ url: URL.createObjectURL(f), type: f.type })));
   };
 
@@ -102,14 +122,20 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
     }
   };
 
+  const activeFilterCss = buildFilterString(filterId, adj);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     try {
       if (tab === 'story') {
         const fd = new FormData();
-        if (files[0]) fd.append('media', files[0]);
-        fd.append('textContent', content);
+        if (files[0]) {
+          const baked = await bakeFilteredImage(files[0], activeFilterCss);
+          fd.append('media', baked);
+        }
+        const storyTxt = musicTag ? `${content} (${musicTag})`.trim() : content;
+        fd.append('textContent', storyTxt);
         fd.append('bgColor', storyBg);
         fd.append('audience', storyAudience);
         if (storyPollQ.trim() && storyPollOpts.trim()) {
@@ -129,7 +155,11 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
       }
 
       const fd = new FormData();
-      fd.append('content', content);
+      const finalContent = selectedGif
+        ? `${content}\n${selectedGif.url}`.trim()
+        : content;
+      fd.append('content', finalContent);
+
       if (tab === 'fragment') {
         fd.append('category', 'fragment');
       } else if (tab === 'vibe') {
@@ -137,9 +167,13 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
         if (isTrial) fd.append('isTrial', 'true');
       } else {
         if (files.length > 1) {
-          files.forEach((f) => fd.append('mediaFiles', f));
+          for (const f of files) {
+            const baked = await bakeFilteredImage(f, activeFilterCss);
+            fd.append('mediaFiles', baked);
+          }
         } else if (files[0]) {
-          fd.append('media', files[0]);
+          const baked = await bakeFilteredImage(files[0], activeFilterCss);
+          fd.append('media', baked);
         }
         fd.append('category', 'post');
       }
@@ -165,8 +199,6 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
       setSubmitting(false);
     }
   };
-
-  const activeFilterCss = FILTERS.find((f) => f.id === filterId)?.css || 'none';
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -200,6 +232,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           <div className="studio-caption-wrap">
             <textarea
               rows={3}
+              className={tab === 'story' ? `story-font-${storyFont}` : ''}
               placeholder={
                 tab === 'fragment'
                   ? 'Write a quick thought or quote...'
@@ -210,27 +243,53 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
-            <button type="button" className="btn-secondary btn-sm" onClick={handleAiCaption} disabled={aiBusy}>
-              <Sparkles size={14} /> {aiBusy ? 'Generating...' : 'AI Caption'}
-            </button>
+            <div className="create-post-right-btns">
+              {tab === 'post' && (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setShowGifs(!showGifs)}>
+                  GIF
+                </button>
+              )}
+              <button type="button" className="btn-secondary btn-sm" onClick={handleAiCaption} disabled={aiBusy}>
+                <Sparkles size={14} /> {aiBusy ? 'Generating...' : 'AI Caption'}
+              </button>
+            </div>
           </div>
 
-          {tab === 'post' && (
-            <>
-              <label className="upload-label">
-                <Image size={16} /> Select 1–6 Photos (Auto Collage Grid)
-                <input type="file" accept="image/*" multiple hidden onChange={handleFiles} />
-              </label>
+          {showGifs && (
+            <GifPicker
+              onSelect={(g) => {
+                setSelectedGif(g);
+                setShowGifs(false);
+              }}
+              onClose={() => setShowGifs(false)}
+            />
+          )}
 
-              {previews.length > 0 && (
+          {selectedGif && (
+            <div className="media-preview-box">
+              <button type="button" className="remove-media-btn" onClick={() => setSelectedGif(null)}>
+                <X size={15} />
+              </button>
+              <img src={selectedGif.url} alt={selectedGif.title} className="preview-media" />
+            </div>
+          )}
+
+          {(tab === 'post' || tab === 'story') && previews.length > 0 && (
+            <>
+              <div className={`studio-preview-grid count-${Math.min(previews.length, 4)}`}>
+                {previews.map((p, i) =>
+                  p.type.startsWith('video/') ? (
+                    <video key={i} src={p.url} controls className="preview-media" />
+                  ) : (
+                    <img key={i} src={p.url} alt="" style={{ filter: activeFilterCss }} />
+                  )
+                )}
+              </div>
+
+              {previews.some((p) => p.type.startsWith('image/')) && (
                 <>
-                  <div className={`studio-preview-grid count-${Math.min(previews.length, 4)}`}>
-                    {previews.map((p, i) => (
-                      <img key={i} src={p.url} alt="" style={{ filter: activeFilterCss }} />
-                    ))}
-                  </div>
                   <div className="filter-chips-row">
-                    {FILTERS.map((f) => (
+                    {INSTAGRAM_FILTERS.map((f) => (
                       <button
                         key={f.id}
                         type="button"
@@ -240,9 +299,42 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
                         {f.label}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      className={`filter-tab ${showAdj ? 'active' : ''}`}
+                      onClick={() => setShowAdj(!showAdj)}
+                    >
+                      <SlidersHorizontal size={12} /> Tune
+                    </button>
                   </div>
+
+                  {showAdj && (
+                    <div className="create-extras-grid">
+                      <div className="slider-row">
+                        <label>Brightness: {adj.brightness}%</label>
+                        <input type="range" min="60" max="150" value={adj.brightness} onChange={(e) => setAdj({ ...adj, brightness: Number(e.target.value) })} />
+                      </div>
+                      <div className="slider-row">
+                        <label>Contrast: {adj.contrast}%</label>
+                        <input type="range" min="60" max="150" value={adj.contrast} onChange={(e) => setAdj({ ...adj, contrast: Number(e.target.value) })} />
+                      </div>
+                      <div className="slider-row">
+                        <label>Saturation: {adj.saturate}%</label>
+                        <input type="range" min="0" max="180" value={adj.saturate} onChange={(e) => setAdj({ ...adj, saturate: Number(e.target.value) })} />
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
+            </>
+          )}
+
+          {tab === 'post' && (
+            <>
+              <label className="upload-label">
+                <Image size={16} /> Select 1–6 Photos (Instagram Filters + Collage Grid)
+                <input type="file" accept="image/*" multiple hidden onChange={handleFiles} />
+              </label>
 
               <div className="create-extras-grid">
                 <div className="form-group">
@@ -297,7 +389,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
               {previews[0] && <video src={previews[0].url} controls className="preview-media" />}
               <label className="checkbox-row">
                 <input type="checkbox" checked={isTrial} onChange={(e) => setIsTrial(e.target.checked)} />
-                <span><FlaskConical size={14} /> <strong>Trial Vibe</strong> (Show to non-followers first to test reach)</span>
+                <span><FlaskConical size={14} /> <strong>Trial Vibe</strong> (Test with non-followers first)</span>
               </label>
             </>
           )}
@@ -305,7 +397,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
           {tab === 'story' && (
             <>
               <label className="upload-label">
-                <Image size={16} /> {files[0] ? files[0].name : 'Optional Photo/Video (or use Gradient)'}
+                <Image size={16} /> {files[0] ? files[0].name : 'Optional Photo/Video (with Filters) or Gradient'}
                 <input type="file" accept="image/*,video/*" hidden onChange={handleFiles} />
               </label>
               <div className="gradient-picker">
@@ -319,6 +411,18 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
                   />
                 ))}
               </div>
+              <div className="filter-chips-row">
+                {STORY_FONTS.map((sf) => (
+                  <button
+                    key={sf.id}
+                    type="button"
+                    className={`filter-tab ${storyFont === sf.id ? 'active' : ''}`}
+                    onClick={() => setStoryFont(sf.id)}
+                  >
+                    {sf.label}
+                  </button>
+                ))}
+              </div>
               <div className="channel-pills">
                 <button type="button" className={storyAudience === 'public' ? 'active' : ''} onClick={() => setStoryAudience('public')}>
                   Public Story
@@ -328,6 +432,12 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive }
                 </button>
               </div>
               <div className="create-extras-grid">
+                <div className="form-group">
+                  <label><Music size={12} /> Music / Mood</label>
+                  <select className="select-input" value={musicTag} onChange={(e) => setMusicTag(e.target.value)}>
+                    {MUSIC_TAGS.map((m) => <option key={m} value={m}>{m || 'None'}</option>)}
+                  </select>
+                </div>
                 <div className="form-group">
                   <label>Poll Sticker Q</label>
                   <input placeholder="Rate this?" value={storyPollQ} onChange={(e) => setStoryPollQ(e.target.value)} />

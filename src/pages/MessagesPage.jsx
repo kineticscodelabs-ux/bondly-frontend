@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { encryptMessage, decryptMessage, isEncryptedPayload } from '../utils/e2ee';
+import GifPicker from '../components/GifPicker';
 import {
   Phone,
   Video,
@@ -61,6 +62,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [hasLockedChats, setHasLockedChats] = useState(false);
   const [viewOnce, setViewOnce] = useState(false);
   const [blendVibes, setBlendVibes] = useState(null);
+  const [showGifPicker, setShowGifPicker] = useState(false);
 
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -779,6 +781,19 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               </div>
             )}
 
+            {showGifPicker && activeChatUser && (
+              <GifPicker
+                onSelect={async (g) => {
+                  setShowGifPicker(false);
+                  const fd = new FormData();
+                  fd.append('content', g.url);
+                  const data = await apiRequest(`/api/messages/${activeChatUser.id}`, { method: 'POST', body: fd });
+                  setMessages((prev) => [...prev, data.message]);
+                }}
+                onClose={() => setShowGifPicker(false)}
+              />
+            )}
+
             <form className="chat-input-bar" onSubmit={handleSend}>
               <label className="icon-btn" title="Attach Photo or Video">
                 <Image size={20} />
@@ -789,6 +804,14 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                   onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
                 />
               </label>
+              <button
+                type="button"
+                className={`icon-btn ${showGifPicker ? 'active-icon-btn' : ''}`}
+                title="Send GIF"
+                onClick={() => setShowGifPicker(!showGifPicker)}
+              >
+                <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>GIF</span>
+              </button>
               <button
                 type="button"
                 className={`icon-btn ${recording ? 'recording-btn' : ''}`}
