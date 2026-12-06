@@ -911,6 +911,13 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 placeholder={recording ? 'Recording voice note...' : 'Type a message...'}
                 value={text}
                 onChange={(e) => handleTyping(e.target.value)}
+                onPaste={(e) => {
+                  const pastedFile = e.clipboardData?.files?.[0];
+                  if (pastedFile && (pastedFile.type.startsWith('image/') || pastedFile.type.startsWith('video/'))) {
+                    e.preventDefault();
+                    setMediaFile(pastedFile);
+                  }
+                }}
               />
               <button type="submit" className="icon-btn-primary">
                 <Send size={17} />
