@@ -163,6 +163,12 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
             {pipelineStats && (
               <span className="muted"> · ⚡ 4-Stage ML ({pipelineStats.stage1Candidates}→{pipelineStats.stage3Diversified} in {pipelineStats.latencyMs}ms)</span>
             )}
+            {pipelineStats?.prefrontalFatigue && (
+              <span className="ml-guard-chip"> · 🧠 Cognitive Calm Active</span>
+            )}
+            {pipelineStats?.nearBreakingPoint && (
+              <span className="ml-guard-chip"> · 🛡️ Recovery Pick</span>
+            )}
             {mlProfile?.doomScrollDetected && (
               <span className="ml-guard-chip"> · 🛡️ Mindful Dopamine Guard</span>
             )}

@@ -886,10 +886,22 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                     <strong>{mlProfile.totalSignals}</strong>
                     <span>Learned Signals</span>
                   </div>
+                  <div className="kpi-card">
+                    <strong>{mlProfile.rlHabitScore ?? 50}%</strong>
+                    <span>RL Habit Stability</span>
+                  </div>
+                  <div className="kpi-card">
+                    <strong>{mlProfile.frustrationScore ?? 0} / {mlProfile.frustrationThreshold ?? 0.72}</strong>
+                    <span>Frustration / Limit</span>
+                  </div>
+                  <div className="kpi-card">
+                    <strong style={{ textTransform: 'uppercase', fontSize: '0.85rem' }}>{mlProfile.abVariant || 'control'}</strong>
+                    <span>A/B Experiment Cohort</span>
+                  </div>
                 </div>
 
                 <div style={{ marginTop: '16px' }}>
-                  <h4>Top Learned Interests</h4>
+                  <h4>Top Learned Interests &amp; Live Session Vector</h4>
                   {mlProfile.topTopics?.length > 0 ? (
                     <div className="ml-dna-topics">
                       {mlProfile.topTopics.map((t) => (
@@ -897,11 +909,30 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                           #{t.topic} · {t.weight}
                         </span>
                       ))}
+                      {(mlProfile.sessionTopics || []).map((t) => (
+                        <span key={`sess-${t.topic}`} className="ml-dna-chip" style={{ opacity: 0.85 }}>
+                          ⚡ Session: #{t.topic}
+                        </span>
+                      ))}
                     </div>
                   ) : (
                     <p className="muted">Scroll, watch Vibes, or react to posts — Bondly will learn your tastes automatically.</p>
                   )}
                 </div>
+
+                {mlProfile.lookalikeTopics?.length > 0 && (
+                  <div style={{ marginTop: '14px' }}>
+                    <h4>Lookalike Cohort Predictions</h4>
+                    <p className="muted">Topics trending among users with a similar behavior vector:</p>
+                    <div className="ml-dna-topics">
+                      {mlProfile.lookalikeTopics.map((t) => (
+                        <span key={`lk-${t.topic}`} className="ml-dna-chip">
+                          🔮 #{t.topic} ({t.score})
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <hr className="settings-divider" />
                 <h4>Dopamine Pacing Mode</h4>

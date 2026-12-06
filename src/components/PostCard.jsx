@@ -17,7 +17,8 @@ import {
   MapPin,
   FlaskConical,
   Sparkles,
-  EyeOff
+  EyeOff,
+  Flame
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -300,6 +301,24 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
 
         {isOwner ? (
           <div className="post-owner-actions">
+            <button
+              className="icon-btn"
+              title="Boost / Heat this post in ML feed"
+              onClick={async () => {
+                try {
+                  await apiRequest(`/api/ml/boost/${post.id}`, {
+                    method: 'POST',
+                    body: JSON.stringify({ factor: 2.4 })
+                  });
+                  setPost((prev) => ({
+                    ...prev,
+                    mlMeta: { ...(prev.mlMeta || {}), isBoosted: true, reason: `🔥 Boosted · ${prev.mlMeta?.matchScore || 95}% Match` }
+                  }));
+                } catch {}
+              }}
+            >
+              <Flame size={16} />
+            </button>
             <button
               className="icon-btn"
               title="Edit Post"
