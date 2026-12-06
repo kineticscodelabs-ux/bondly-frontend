@@ -10,7 +10,7 @@ export function mediaUrl(path) {
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:') || path.startsWith('data:')) {
     return path;
   }
-  if (path.startsWith('/uploads')) {
+  if (path.startsWith('/uploads') || path.startsWith('/api/')) {
     return `${API_BASE}${path}`;
   }
   return path;

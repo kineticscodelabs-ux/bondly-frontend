@@ -674,6 +674,16 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                             {m.media_url && m.media_type === 'image' && (
                               <img src={mediaUrl(m.media_url)} alt="Chat media" className="chat-media" />
                             )}
+                            {m.media_url && m.media_type === 'sticker_video' && (
+                              <video
+                                src={mediaUrl(m.media_url)}
+                                autoPlay
+                                loop
+                                muted
+                                playsInline
+                                className="chat-sticker-video"
+                              />
+                            )}
                             {m.media_url && m.media_type === 'video' && (
                               <video src={mediaUrl(m.media_url)} controls className="chat-media" />
                             )}
@@ -847,7 +857,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                   setShowGifPicker(false);
                   const fd = new FormData();
                   fd.append('mediaUrl', g.url);
-                  fd.append('mediaType', 'image');
+                  fd.append('mediaType', g.mediaType || 'image');
                   fd.append('content', '');
                   const data = await apiRequest(`/api/messages/${activeChatUser.id}`, { method: 'POST', body: fd });
                   setMessages((prev) => [...prev, data.message]);
@@ -877,7 +887,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
               <button
                 type="button"
                 className={`icon-btn ${showGifPicker ? 'active-icon-btn' : ''}`}
-                title="Send GIF"
+                title="GIFs, 3D Stickers & Telegram Packs"
                 onClick={() => { setShowGifPicker(!showGifPicker); setShowStickerPicker(false); }}
               >
                 <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>GIF</span>

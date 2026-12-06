@@ -2445,8 +2445,58 @@ input:focus, textarea:focus {
   max-height: 180px;
   overflow-y: auto;
 }
-.gif-item-btn { border-radius: 8px; overflow: hidden; height: 72px; }
+.gif-item-btn { border-radius: 8px; overflow: hidden; height: 72px; background: rgba(255, 255, 255, 0.04); }
 .gif-item-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gif-picker-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gif-picker-tab {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gif-picker-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.sticker-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.sticker-grid .gif-item-btn img,
+.sticker-grid .gif-item-btn video {
+  object-fit: contain;
+  padding: 4px;
+}
+.telegram-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.telegram-pack-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.telegram-pack-pills .ml-mood-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-sticker-video {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  display: block;
+  background: transparent;
+}
 
 .story-font-neon { text-shadow: 0 0 10px #ec4899; font-weight: 700; }
 .story-font-typewriter { font-family: monospace; }
@@ -2559,8 +2609,58 @@ input:focus, textarea:focus {
   max-height: 180px;
   overflow-y: auto;
 }
-.gif-item-btn { border-radius: 8px; overflow: hidden; height: 72px; }
+.gif-item-btn { border-radius: 8px; overflow: hidden; height: 72px; background: rgba(255, 255, 255, 0.04); }
 .gif-item-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gif-picker-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gif-picker-tab {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.gif-picker-tab.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.sticker-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.sticker-grid .gif-item-btn img,
+.sticker-grid .gif-item-btn video {
+  object-fit: contain;
+  padding: 4px;
+}
+.telegram-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.telegram-pack-pills {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.telegram-pack-pills .ml-mood-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.chat-sticker-video {
+  width: 140px;
+  height: 140px;
+  object-fit: contain;
+  display: block;
+  background: transparent;
+}
 
 .story-font-neon { text-shadow: 0 0 10px #ec4899; font-weight: 700; }
 .story-font-typewriter { font-family: monospace; }
