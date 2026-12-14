@@ -785,6 +785,48 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                               <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
                             )}
                             {m.content && (() => {
+                              if (m.media_type === 'call_log') {
+                                try {
+                                  const cl = JSON.parse(m.content);
+                                  const fmtT = (ts) =>
+                                    new Date(ts).toLocaleTimeString([], {
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                      hour12: true
+                                    });
+                                  const mins = Math.floor((cl.durationSec || 0) / 60);
+                                  const secs = (cl.durationSec || 0) % 60;
+                                  const durLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+                                  const bytes = Number(cl.bytesUsed) || 0;
+                                  const dataLabel =
+                                    bytes < 1024
+                                      ? `${bytes} B`
+                                      : bytes < 1024 * 1024
+                                      ? `${(bytes / 1024).toFixed(1)} KB`
+                                      : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+                                  const title =
+                                    cl.outcome === 'missed'
+                                      ? `Missed ${cl.callType === 'video' ? 'Video' : 'Voice'} Call`
+                                      : cl.outcome === 'declined'
+                                      ? `Declined ${cl.callType === 'video' ? 'Video' : 'Voice'} Call`
+                                      : `${cl.callType === 'video' ? 'Video' : 'Voice'} Call`;
+                                  return (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 190 }}>
+                                      <strong>
+                                        {cl.outcome === 'completed' ? (cl.callType === 'video' ? '📹' : '📞') : '📵'} {title}
+                                      </strong>
+                                      <span style={{ fontSize: 12, opacity: 0.9 }}>
+                                        🕒 {fmtT(cl.startedAt)} – {fmtT(cl.endedAt)}
+                                      </span>
+                                      {cl.outcome === 'completed' && (
+                                        <span style={{ fontSize: 12, opacity: 0.9 }}>
+                                          ⏱️ {durLabel} · 📶 {dataLabel}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                } catch {}
+                              }
                               if (/^https?:\/\/(.*\.gif(\?.*)?$|media[0-9]*\.giphy\.com\/)/i.test(m.content.trim())) {
                                 return <img src={m.content.trim()} alt="GIF" className="chat-media" />;
                               }

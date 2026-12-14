@@ -44,8 +44,13 @@ export default function CallOverlay({ callState, setCallState }) {
   const [invitedPeers, setInvitedPeers] = useState([]);
   const [floatingReactions, setFloatingReactions] = useState([]);
   const [seconds, setSeconds] = useState(0);
+  const [bytesUsed, setBytesUsed] = useState(0);
   const [mediaWarning, setMediaWarning] = useState('');
   const [audioBlocked, setAudioBlocked] = useState(false);
+
+  const bytesUsedRef = useRef(0);
+  const callStartedAtRef = useRef(0);
+  const ringStartedAtRef = useRef(0);
 
   const iceConfigRef = useRef(DEFAULT_ICE);
   const iceLoadedRef = useRef(false);
@@ -86,7 +91,11 @@ export default function CallOverlay({ callState, setCallState }) {
       pcRef.current = null;
     }
     pendingCandidates.current = [];
+    bytesUsedRef.current = 0;
+    callStartedAtRef.current = 0;
+    ringStartedAtRef.current = 0;
     setSeconds(0);
+    setBytesUsed(0);
     setMuted(false);
     setSpeakerOn(true);
     setCamOff(false);
@@ -343,12 +352,51 @@ export default function CallOverlay({ callState, setCallState }) {
     return () => stopCallRingtone();
   }, [callState?.status]);
 
-  // Call timer
+  // Call timer + real-time WebRTC data usage tracker
   useEffect(() => {
+    if (callState?.status === 'calling' || callState?.status === 'incoming') {
+      if (!ringStartedAtRef.current) ringStartedAtRef.current = Date.now();
+    }
     if (callState?.status !== 'connected') return;
-    const interval = setInterval(() => setSeconds((s) => s + 1), 1000);
+    if (!callStartedAtRef.current) callStartedAtRef.current = Date.now();
+    const interval = setInterval(async () => {
+      setSeconds((s) => s + 1);
+      if (pcRef.current) {
+        try {
+          const stats = await pcRef.current.getStats();
+          let total = 0;
+          stats.forEach((rep) => {
+            if (rep.type === 'inbound-rtp' && typeof rep.bytesReceived === 'number') {
+              total += rep.bytesReceived;
+            }
+            if (rep.type === 'outbound-rtp' && typeof rep.bytesSent === 'number') {
+              total += rep.bytesSent;
+            }
+          });
+          if (total > 0) {
+            bytesUsedRef.current = total;
+            setBytesUsed(total);
+          }
+        } catch {}
+      }
+    }, 1000);
     return () => clearInterval(interval);
   }, [callState?.status]);
+
+  const sendCallLog = (outcome) => {
+    if (!callState?.peer?.id) return;
+    apiRequest(`/api/messages/${callState.peer.id}/call-log`, {
+      method: 'POST',
+      body: JSON.stringify({
+        callType: callState.callType || 'audio',
+        outcome,
+        startedAt: callStartedAtRef.current || ringStartedAtRef.current || Date.now(),
+        endedAt: Date.now(),
+        durationSec: seconds,
+        bytesUsed: bytesUsedRef.current
+      })
+    }).catch(() => {});
+  };
 
   if (!callState) return null;
 
@@ -394,12 +442,14 @@ export default function CallOverlay({ callState, setCallState }) {
   };
 
   const rejectIncoming = () => {
+    sendCallLog('declined');
     socket?.emit('call:reject', { to: callState.peer.id });
     cleanup();
     setCallState(null);
   };
 
   const endCall = () => {
+    sendCallLog(callState.status === 'connected' ? 'completed' : 'missed');
     socket?.emit('call:end', { to: callState.peer.id });
     cleanup();
     setCallState(null);
@@ -524,16 +574,26 @@ export default function CallOverlay({ callState, setCallState }) {
 
   const toggleScreenShare = async () => {
     if (!pcRef.current) return;
-    const sender = pcRef.current.getSenders().find((s) => s.track?.kind === 'video');
-    if (!sender) return;
+    const sender =
+      pcRef.current.getSenders().find((s) => s.track?.kind === 'video') ||
+      pcRef.current.getTransceivers().find((t) => t.receiver?.track?.kind === 'video')?.sender;
+    if (!sender) {
+      setMediaWarning('Screen sharing is only available during a Video Call.');
+      return;
+    }
 
     if (!sharingScreen) {
+      if (typeof navigator.mediaDevices?.getDisplayMedia !== 'function') {
+        setMediaWarning('Screen sharing is not supported in this mobile WebView/APK. Use Chrome on Android 12+ or Desktop.');
+        return;
+      }
       try {
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         const screenTrack = screenStream.getVideoTracks()[0];
         await sender.replaceTrack(screenTrack);
         if (localVideoRef.current) localVideoRef.current.srcObject = screenStream;
         setSharingScreen(true);
+        setMediaWarning('');
         screenTrack.onended = async () => {
           const camTrack = localStreamRef.current?.getVideoTracks()[0];
           if (camTrack) await sender.replaceTrack(camTrack);
@@ -542,7 +602,9 @@ export default function CallOverlay({ callState, setCallState }) {
           }
           setSharingScreen(false);
         };
-      } catch {}
+      } catch (err) {
+        setMediaWarning(err?.message || 'Screen share permission denied or unsupported on this mobile device.');
+      }
     } else {
       const camTrack = localStreamRef.current?.getVideoTracks()[0];
       if (camTrack) await sender.replaceTrack(camTrack);
@@ -557,6 +619,12 @@ export default function CallOverlay({ callState, setCallState }) {
     const m = Math.floor(s / 60).toString().padStart(2, '0');
     const sec = (s % 60).toString().padStart(2, '0');
     return `${m}:${sec}`;
+  };
+
+  const formatBytes = (b) => {
+    if (!b || b < 1024) return `${b || 0} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2)} MB`;
   };
 
   return (
@@ -590,6 +658,22 @@ export default function CallOverlay({ callState, setCallState }) {
 
         {callState.callType === 'video' && callState.status === 'connected' ? (
           <div className="video-stage">
+            <div
+              style={{
+                position: 'absolute',
+                top: 12,
+                left: 12,
+                zIndex: 10,
+                background: 'rgba(0,0,0,0.6)',
+                color: '#fff',
+                padding: '4px 10px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 600
+              }}
+            >
+              ⏱️ {formatDuration(seconds)} · 📶 {formatBytes(bytesUsed)}
+            </div>
             <video ref={remoteVideoRef} autoPlay playsInline muted={!speakerOn} className="remote-video" />
             <video
               ref={localVideoRef}
@@ -622,7 +706,7 @@ export default function CallOverlay({ callState, setCallState }) {
                 ? `Calling (${callState.callType})...`
                 : callState.status === 'reconnecting'
                 ? 'Reconnecting call...'
-                : formatDuration(seconds)}
+                : `${formatDuration(seconds)} · 📶 ${formatBytes(bytesUsed)}`}
             </p>
           </div>
         )}
