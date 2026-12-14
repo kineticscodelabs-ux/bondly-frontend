@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { apiRequest, mediaUrl } from '../api';
+import { apiRequest } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { fetchMlProfile, updateMlPreferences, onMlProfileUpdate, getDeviceContext } from '../utils/telemetry';
 import StoriesBar from '../components/StoriesBar';
@@ -26,42 +26,6 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   const [activeMood, setActiveMood] = useState('auto');
   const [pipelineStats, setPipelineStats] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [notes, setNotes] = useState([]);
-  const [noteInput, setNoteInput] = useState('');
-  const [noteFile, setNoteFile] = useState(null);
-  const [postingNote, setPostingNote] = useState(false);
-
-  const loadNotes = () => {
-    apiRequest('/api/phase3/notes')
-      .then((d) => setNotes(d.notes || []))
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    loadNotes();
-  }, []);
-
-  const handleShareNote = async (e) => {
-    e.preventDefault();
-    if ((!noteInput.trim() && !noteFile) || postingNote) return;
-    setPostingNote(true);
-    try {
-      const fd = new FormData();
-      fd.append('content', noteInput.trim());
-      if (noteFile) fd.append('media', noteFile);
-      const d = await apiRequest('/api/phase3/notes', {
-        method: 'POST',
-        body: fd
-      });
-      if (d.note) setNotes((prev) => [d.note, ...prev]);
-      setNoteInput('');
-      setNoteFile(null);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setPostingNote(false);
-    }
-  };
 
   useEffect(() => {
     setCategory(forcedCategory || 'all');
@@ -130,100 +94,6 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
 
   return (
     <div className="feed-column">
-      {!forcedCategory && (
-        <div className="card" style={{ padding: '10px 14px', marginBottom: '12px' }}>
-          <form onSubmit={handleShareNote} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              type="text"
-              value={noteInput}
-              onChange={(e) => setNoteInput(e.target.value)}
-              placeholder="📝 Quick 24h Note (thought, song, link, or attach any file)..."
-              maxLength={280}
-              style={{
-                flex: 1,
-                border: '1px solid var(--border)',
-                borderRadius: '999px',
-                padding: '7px 14px',
-                background: 'var(--surface-alt)',
-                fontSize: '0.84rem'
-              }}
-            />
-            <label
-              className="btn-secondary btn-xs"
-              style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}
-              title="Attach any file to Note"
-            >
-              📎 {noteFile ? noteFile.name.slice(0, 12) : 'File'}
-              <input
-                type="file"
-                accept="*/*"
-                hidden
-                onChange={(e) => setNoteFile(e.target.files?.[0] || null)}
-              />
-            </label>
-            <button type="submit" className="btn-primary btn-xs" disabled={postingNote || (!noteInput.trim() && !noteFile)}>
-              {postingNote ? '...' : 'Share'}
-            </button>
-          </form>
-          {notes.length > 0 && (
-            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginTop: '8px', paddingBottom: '2px' }}>
-              {notes.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => n.user_id && onOpenProfile?.(n.user_id)}
-                  style={{
-                    flexShrink: 0,
-                    maxWidth: '240px',
-                    padding: '6px 10px',
-                    borderRadius: '12px',
-                    background: 'var(--surface-alt)',
-                    border: '1px solid var(--border)',
-                    fontSize: '0.78rem',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px'
-                  }}
-                >
-                  <strong style={{ display: 'block', fontSize: '0.74rem', color: 'var(--primary)' }}>
-                    {n.author_name || 'User'}
-                  </strong>
-                  {n.content && <span style={{ wordBreak: 'break-word' }}>{n.content}</span>}
-                  {n.media_url && n.media_type === 'image' && (
-                    <img
-                      src={mediaUrl(n.media_url)}
-                      alt={n.file_name || 'Note media'}
-                      style={{ maxHeight: '90px', borderRadius: '8px', objectFit: 'cover' }}
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                    />
-                  )}
-                  {n.media_url && n.media_type === 'video' && (
-                    <video
-                      src={mediaUrl(n.media_url)}
-                      controls
-                      style={{ maxHeight: '100px', borderRadius: '8px' }}
-                      onClick={(e) => e.stopPropagation()}
-                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                    />
-                  )}
-                  {n.media_url && n.media_type !== 'image' && n.media_type !== 'video' && (
-                    <a
-                      href={mediaUrl(n.media_url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download
-                      onClick={(e) => e.stopPropagation()}
-                      style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--primary)', textDecoration: 'none' }}
-                    >
-                      📄 {n.file_name || 'Download File'} ↗
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
       {!forcedCategory && <StoriesBar onOpenProfile={onOpenProfile} />}
 
       {forcedCategory === 'fragment' && (

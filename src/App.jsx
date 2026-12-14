@@ -17,6 +17,7 @@ import GroupsPage from './pages/GroupsPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import LocalHubPage from './pages/LocalHubPage';
 import CreateStudioModal from './components/CreateStudioModal';
+import NotesModal from './components/NotesModal';
 import CallOverlay from './components/CallOverlay';
 import {
   Home,
@@ -38,7 +39,8 @@ import {
   Users,
   BarChart3,
   PlusSquare,
-  Calendar
+  Calendar,
+  StickyNote
 } from 'lucide-react';
 
 function MainApp() {
@@ -123,6 +125,7 @@ function MainApp() {
     } catch {}
   }, [callState?.status, callState?.peer?.id, callState?.callType]);
   const [studioTab, setStudioTab] = useState(null);
+  const [showNotes, setShowNotes] = useState(false);
 
   useEffect(() => {
     const onOpenStudio = (e) => {
@@ -394,6 +397,16 @@ function MainApp() {
           >
             <img src="/icon.png" alt="Bondly" className="ent-top-icon" />
             <span className="ent-brand-wordmark hide-xs">Bondly</span>
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setShowNotes(true)}
+            title="24h Notes & File Drops"
+            aria-label="Open Notes"
+          >
+            <StickyNote size={19} />
           </button>
 
           <form className="topbar-search" onSubmit={handleTopSearch}>
@@ -717,6 +730,11 @@ function MainApp() {
         </button>
       </nav>
 
+      <NotesModal
+        open={showNotes}
+        onClose={() => setShowNotes(false)}
+        onOpenProfile={openProfile}
+      />
       <CallOverlay callState={callState} setCallState={setCallState} />
       <CreateStudioModal
         open={Boolean(studioTab)}
