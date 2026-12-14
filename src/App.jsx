@@ -732,8 +732,18 @@ function MainApp() {
 
       <NotesModal
         open={showNotes}
+        user={user}
         onClose={() => setShowNotes(false)}
-        onOpenProfile={openProfile}
+        onOpenMyChat={() => {
+          setActiveChatUser({
+            id: user.id,
+            name: `${user.name} (You)`,
+            username: user.username,
+            avatar: user.avatar,
+            isSelf: true
+          });
+          setPage('messages');
+        }}
       />
       <CallOverlay callState={callState} setCallState={setCallState} />
       <CreateStudioModal

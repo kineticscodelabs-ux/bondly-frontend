@@ -2,42 +2,52 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { X, Paperclip, Send, StickyNote, Trash2, Lock } from 'lucide-react';
 
-export default function NotesModal({ open, onClose, onOpenProfile }) {
+export default function NotesModal({ open, onClose, user, onOpenMyChat }) {
   const [notes, setNotes] = useState([]);
   const [noteInput, setNoteInput] = useState('');
   const [noteFiles, setNoteFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [posting, setPosting] = useState(false);
 
-  const loadNotes = () => {
+  const loadSelfChatNotes = () => {
+    if (!user?.id) return;
     setLoading(true);
-    apiRequest('/api/phase3/notes')
-      .then((d) => setNotes(d.notes || []))
+    apiRequest(`/api/messages/${user.id}`)
+      .then((d) => setNotes([...(d.messages || [])].reverse()))
       .catch(() => {})
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    if (open) loadNotes();
-  }, [open]);
+    if (open && user?.id) loadSelfChatNotes();
+  }, [open, user?.id]);
 
   if (!open) return null;
 
   const handleShareNote = async (e) => {
     e.preventDefault();
-    if ((!noteInput.trim() && noteFiles.length === 0) || posting) return;
+    if (!user?.id || (!noteInput.trim() && noteFiles.length === 0) || posting) return;
     setPosting(true);
     try {
-      const fd = new FormData();
-      fd.append('content', noteInput.trim());
-      for (const f of noteFiles) {
-        fd.append('mediaFiles', f);
+      const created = [];
+      if (noteFiles.length === 0) {
+        const fd = new FormData();
+        fd.append('content', noteInput.trim());
+        const d = await apiRequest(`/api/messages/${user.id}`, { method: 'POST', body: fd });
+        if (d.message) created.push(d.message);
+      } else {
+        for (let i = 0; i < noteFiles.length; i++) {
+          const fd = new FormData();
+          fd.append('content', i === 0 ? noteInput.trim() : '');
+          fd.append('media', noteFiles[i]);
+          const d = await apiRequest(`/api/messages/${user.id}`, { method: 'POST', body: fd });
+          if (d.message) created.push(d.message);
+        }
       }
-      const d = await apiRequest('/api/phase3/notes', {
-        method: 'POST',
-        body: fd
-      });
-      if (d.note) setNotes((prev) => [d.note, ...prev]);
+      if (created.length > 0) {
+        setNotes((prev) => [...created.reverse(), ...prev]);
+        window.dispatchEvent(new CustomEvent('bondly:self-chat-updated'));
+      }
       setNoteInput('');
       setNoteFiles([]);
     } catch (err) {
@@ -47,10 +57,11 @@ export default function NotesModal({ open, onClose, onOpenProfile }) {
     }
   };
 
-  const handleDeleteNote = async (noteId) => {
+  const handleDeleteNote = async (msgId) => {
     try {
-      await apiRequest(`/api/phase3/notes/${noteId}`, { method: 'DELETE' });
-      setNotes((prev) => prev.filter((n) => n.id !== noteId));
+      await apiRequest(`/api/messages/${msgId}?mode=unsend`, { method: 'DELETE' });
+      setNotes((prev) => prev.filter((n) => n.id !== msgId));
+      window.dispatchEvent(new CustomEvent('bondly:self-chat-updated'));
     } catch (err) {
       alert(err.message || 'Failed to delete note');
     }
@@ -61,14 +72,28 @@ export default function NotesModal({ open, onClose, onOpenProfile }) {
       <div className="modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '540px' }}>
         <div className="modal-header">
           <h3 style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <StickyNote size={19} /> Notes &amp; Drops
+            <StickyNote size={19} /> My Notes &amp; Chat
             <span style={{ fontSize: '0.72rem', padding: '2px 8px', borderRadius: '999px', background: 'var(--primary-soft)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
               <Lock size={11} /> Only Me
             </span>
           </h3>
-          <button type="button" className="icon-btn" onClick={onClose}>
-            <X size={20} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            {onOpenMyChat && (
+              <button
+                type="button"
+                className="btn-secondary btn-xs"
+                onClick={() => {
+                  onClose?.();
+                  onOpenMyChat();
+                }}
+              >
+                Open Full Chat
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={onClose}>
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -77,8 +102,7 @@ export default function NotesModal({ open, onClose, onOpenProfile }) {
               rows={2}
               value={noteInput}
               onChange={(e) => setNoteInput(e.target.value)}
-              placeholder="Save a private 24h Note (text, links, or attach multiple files)..."
-              maxLength={280}
+              placeholder="Message yourself — save notes, links, or multiple files..."
             />
             {noteFiles.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
@@ -127,92 +151,74 @@ export default function NotesModal({ open, onClose, onOpenProfile }) {
                 />
               </label>
               <button type="submit" className="btn-primary btn-sm" disabled={posting || (!noteInput.trim() && noteFiles.length === 0)}>
-                <Send size={14} /> {posting ? 'Saving...' : 'Save Note'}
+                <Send size={14} /> {posting ? 'Saving...' : 'Save to My Chat'}
               </button>
             </div>
           </form>
 
           <div style={{ maxHeight: '340px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {loading && notes.length === 0 ? (
-              <div className="muted-text" style={{ textAlign: 'center', padding: '16px' }}>Loading your private notes...</div>
+              <div className="muted-text" style={{ textAlign: 'center', padding: '16px' }}>Loading your notes...</div>
             ) : notes.length === 0 ? (
-              <div className="muted-text" style={{ textAlign: 'center', padding: '16px' }}>No private notes yet. Only you can see what you save here!</div>
+              <div className="muted-text" style={{ textAlign: 'center', padding: '16px' }}>No saved messages yet. Message yourself here or in Messages → My Chat!</div>
             ) : (
-              notes.map((n) => {
-                const attachments = Array.isArray(n.files) && n.files.length > 0
-                  ? n.files
-                  : n.media_url
-                  ? [{ url: n.media_url, mediaType: n.media_type, fileName: n.file_name }]
-                  : [];
-                return (
-                  <div
-                    key={n.id}
-                    style={{
-                      padding: '10px 12px',
-                      borderRadius: '12px',
-                      background: 'var(--surface-alt)',
-                      border: '1px solid var(--border)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '6px'
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <div
-                        style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
-                        onClick={() => {
-                          onClose?.();
-                          n.user_id && onOpenProfile?.(n.user_id);
-                        }}
-                      >
-                        <img src={mediaUrl(n.author_avatar)} alt={n.author_name} className="avatar-xs" />
-                        <strong style={{ fontSize: '0.86rem' }}>{n.author_name || 'You'}</strong>
-                        <span className="muted-text" style={{ fontSize: '0.74rem' }}>· {formatTimeAgo(n.created_at)}</span>
-                      </div>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Delete Note"
-                        style={{ color: '#ef4444' }}
-                        onClick={() => handleDeleteNote(n.id)}
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                    {n.content && <p style={{ margin: 0, fontSize: '0.88rem', wordBreak: 'break-word' }}>{n.content}</p>}
-                    {attachments.map((att, idx) =>
-                      att.mediaType === 'image' ? (
-                        <img
-                          key={idx}
-                          src={mediaUrl(att.url)}
-                          alt={att.fileName || 'Note media'}
-                          style={{ maxHeight: '220px', borderRadius: '10px', objectFit: 'contain', width: '100%' }}
-                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                        />
-                      ) : att.mediaType === 'video' ? (
-                        <video
-                          key={idx}
-                          src={mediaUrl(att.url)}
-                          controls
-                          style={{ maxHeight: '220px', borderRadius: '10px', width: '100%' }}
-                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                        />
-                      ) : (
-                        <a
-                          key={idx}
-                          href={mediaUrl(att.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--primary)', textDecoration: 'none' }}
-                        >
-                          📄 {att.fileName || 'Download File'} ↗
-                        </a>
-                      )
-                    )}
+              notes.map((n) => (
+                <div
+                  key={n.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '12px',
+                    background: 'var(--surface-alt)',
+                    border: '1px solid var(--border)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span className="muted-text" style={{ fontSize: '0.74rem' }}>{formatTimeAgo(n.created_at)}</span>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title="Delete"
+                      style={{ color: '#ef4444' }}
+                      onClick={() => handleDeleteNote(n.id)}
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
-                );
-              })
+                  {n.content && n.media_type !== 'file' && (
+                    <p style={{ margin: 0, fontSize: '0.88rem', wordBreak: 'break-word' }}>{n.content}</p>
+                  )}
+                  {n.media_url && n.media_type === 'image' && (
+                    <img
+                      src={mediaUrl(n.media_url)}
+                      alt="Saved media"
+                      style={{ maxHeight: '220px', borderRadius: '10px', objectFit: 'contain', width: '100%' }}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                  {n.media_url && n.media_type === 'video' && (
+                    <video
+                      src={mediaUrl(n.media_url)}
+                      controls
+                      style={{ maxHeight: '220px', borderRadius: '10px', width: '100%' }}
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                  {n.media_url && n.media_type === 'file' && (
+                    <a
+                      href={mediaUrl(n.media_url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download
+                      style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--primary)', textDecoration: 'none' }}
+                    >
+                      📄 {n.content || 'Download File'} ↗
+                    </a>
+                  )}
+                </div>
+              ))
             )}
           </div>
         </div>

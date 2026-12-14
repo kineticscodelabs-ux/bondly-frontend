@@ -155,7 +155,15 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
 
   useEffect(() => {
     loadConversations();
-  }, []);
+    const onSelfUpdated = () => {
+      loadConversations();
+      if (activeChatUser?.id === user?.id && user?.id) {
+        loadMessages(user.id);
+      }
+    };
+    window.addEventListener('bondly:self-chat-updated', onSelfUpdated);
+    return () => window.removeEventListener('bondly:self-chat-updated', onSelfUpdated);
+  }, [activeChatUser?.id, user?.id]);
 
   useEffect(() => {
     if (activeChatUser?.id) {
@@ -476,24 +484,6 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       <aside className="conversations-sidebar">
         <div className="conversations-header">
           <h3>Messages</h3>
-          <form onSubmit={handlePostNote} className="otp-input-row" style={{ marginTop: '8px' }}>
-            <input
-              placeholder="Leave a 24h Note..."
-              value={noteInput}
-              onChange={(e) => setNoteInput(e.target.value)}
-            />
-            <button type="submit" className="btn-secondary btn-sm">Note</button>
-          </form>
-          {notes.length > 0 && (
-            <div className="notes-strip">
-              {notes.slice(0, 6).map((n) => (
-                <div key={n.id} className="note-bubble-chip" title={n.author_name}>
-                  <img src={mediaUrl(n.author_avatar)} alt="" className="avatar-xs" />
-                  <span>{n.content}</span>
-                </div>
-              ))}
-            </div>
-          )}
           {hasLockedChats && (
             <form onSubmit={handleUnlockChats} className="otp-input-row" style={{ marginTop: '8px' }}>
               <input
@@ -507,7 +497,36 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
           )}
         </div>
         <div className="conversations-list">
-          {conversations.map((c) => {
+          {user && (() => {
+            const selfConv = conversations.find((c) => c.user.id === user.id);
+            const selfUser = { id: user.id, name: `${user.name} (You)`, username: user.username, avatar: user.avatar, isSelf: true };
+            const isSelected = activeChatUser?.id === user.id;
+            return (
+              <div
+                key={`self-${user.id}`}
+                className={`conversation-item ${isSelected ? 'active' : ''}`}
+                onClick={() => setActiveChatUser(selfUser)}
+              >
+                <div className="avatar-status-wrap">
+                  <img src={mediaUrl(user.avatar)} alt={user.name} className="avatar-md" />
+                </div>
+                <div className="conversation-meta">
+                  <div className="conversation-top">
+                    <strong>📝 My Chat (Saved Notes)</strong>
+                    {selfConv?.lastMessage && <span>{formatTimeAgo(selfConv.lastMessage.created_at)}</span>}
+                  </div>
+                  <div className="conversation-bottom">
+                    <p>
+                      {selfConv?.lastMessage
+                        ? selfConv.lastMessage.content || 'Saved file / media'
+                        : 'Message yourself · Private Notes 🔒'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+          {conversations.filter((c) => c.user.id !== user?.id).map((c) => {
             const online = onlineUserIds.includes(c.user.id);
             const isSelected = activeChatUser?.id === c.user.id;
             return (
@@ -568,7 +587,13 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 <div className="clickable" onClick={() => onOpenProfile(activeChatUser.id)}>
                   <h4>{activeChatUser.name}</h4>
                   <span className="chat-status">
-                    {peerTyping ? 'Typing...' : isPeerOnline ? 'Active now' : 'Offline'}
+                    {activeChatUser.id === user?.id
+                      ? 'Saved Notes · Only You 🔒'
+                      : peerTyping
+                      ? 'Typing...'
+                      : isPeerOnline
+                      ? 'Active now'
+                      : 'Offline'}
                   </span>
                 </div>
               </div>
