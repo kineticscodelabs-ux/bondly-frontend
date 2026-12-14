@@ -733,8 +733,8 @@ input:focus, textarea:focus {
 .dropdown-menu button.danger { color: var(--danger); }
 
 .post-content { font-size: 0.95rem; margin-bottom: 10px; white-space: pre-wrap; }
-.post-media-wrap { margin: 8px -16px 10px; background: #000; }
-.post-media { width: 100%; max-height: 520px; object-fit: contain; display: block; }
+.post-media-wrap { margin: 8px -16px 10px; background: transparent; }
+.post-media { width: 100%; height: auto; max-height: none; display: block; }
 
 .shared-post-embed {
   border: 1px solid var(--border);
@@ -2513,14 +2513,16 @@ input:focus, textarea:focus {
   flex-shrink: 0;
 }
 .post-carousel {
+  margin: 8px -16px 10px;
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  background: #000;
+  border-radius: 0;
+  background: transparent;
   touch-action: pan-y;
 }
 .post-carousel-track {
   display: flex;
+  align-items: center;
   transition: transform 0.28s ease;
 }
 .post-carousel-slide {
@@ -2529,12 +2531,11 @@ input:focus, textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: 520px;
 }
 .post-carousel-slide img {
   width: 100%;
-  max-height: 520px;
-  object-fit: cover;
+  height: auto;
+  max-height: none;
   display: block;
 }
 .post-carousel-counter {
@@ -2751,14 +2752,16 @@ input:focus, textarea:focus {
   flex-shrink: 0;
 }
 .post-carousel {
+  margin: 8px -16px 10px;
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
-  background: #000;
+  border-radius: 0;
+  background: transparent;
   touch-action: pan-y;
 }
 .post-carousel-track {
   display: flex;
+  align-items: center;
   transition: transform 0.28s ease;
 }
 .post-carousel-slide {
@@ -2767,12 +2770,11 @@ input:focus, textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: 520px;
 }
 .post-carousel-slide img {
   width: 100%;
-  max-height: 520px;
-  object-fit: cover;
+  height: auto;
+  max-height: none;
   display: block;
 }
 .post-carousel-counter {
