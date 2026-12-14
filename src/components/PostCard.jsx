@@ -22,7 +22,10 @@ import {
   SmilePlus,
   Music,
   Play,
-  Pause
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  X
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -59,6 +62,8 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [sentPeerIds, setSentPeerIds] = useState([]);
   const [storyShared, setStoryShared] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const touchStartXRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const musicAudioRef = useRef(null);
 
@@ -560,12 +565,62 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
 
       {post.media_urls && post.media_urls.length > 1 ? (
         <div
-          className={`studio-preview-grid count-${Math.min(post.media_urls.length, 4)} post-collage-grid`}
+          className="post-carousel"
           onDoubleClick={handleDoubleTapLike}
+          onTouchStart={(e) => { touchStartXRef.current = e.touches?.[0]?.clientX ?? null; }}
+          onTouchEnd={(e) => {
+            if (touchStartXRef.current === null) return;
+            const endX = e.changedTouches?.[0]?.clientX ?? touchStartXRef.current;
+            const diff = touchStartXRef.current - endX;
+            touchStartXRef.current = null;
+            if (diff > 40 && slideIdx < post.media_urls.length - 1) setSlideIdx((i) => i + 1);
+            else if (diff < -40 && slideIdx > 0) setSlideIdx((i) => i - 1);
+          }}
         >
-          {post.media_urls.map((u, idx) => (
-            <img key={idx} src={mediaUrl(u)} alt="Post media" />
-          ))}
+          <div
+            className="post-carousel-track"
+            style={{ transform: `translateX(-${slideIdx * 100}%)` }}
+          >
+            {post.media_urls.map((u, idx) => (
+              <div key={idx} className="post-carousel-slide">
+                <img src={mediaUrl(u)} alt={`Slide ${idx + 1}`} />
+              </div>
+            ))}
+          </div>
+          <span className="post-carousel-counter">
+            {slideIdx + 1} / {post.media_urls.length}
+          </span>
+          {slideIdx > 0 && (
+            <button
+              type="button"
+              className="post-carousel-arrow left"
+              onClick={(e) => { e.stopPropagation(); setSlideIdx((i) => Math.max(0, i - 1)); }}
+              aria-label="Previous photo"
+            >
+              <ChevronLeft size={18} />
+            </button>
+          )}
+          {slideIdx < post.media_urls.length - 1 && (
+            <button
+              type="button"
+              className="post-carousel-arrow right"
+              onClick={(e) => { e.stopPropagation(); setSlideIdx((i) => Math.min(post.media_urls.length - 1, i + 1)); }}
+              aria-label="Next photo"
+            >
+              <ChevronRight size={18} />
+            </button>
+          )}
+          <div className="post-carousel-dots">
+            {post.media_urls.map((_, idx) => (
+              <button
+                key={idx}
+                type="button"
+                className={`post-carousel-dot ${idx === slideIdx ? 'active' : ''}`}
+                onClick={(e) => { e.stopPropagation(); setSlideIdx(idx); }}
+                aria-label={`Go to slide ${idx + 1}`}
+              />
+            ))}
+          </div>
           {doubleTapHeart && <div className="double-tap-heart">❤️</div>}
         </div>
       ) : (

@@ -2512,6 +2512,80 @@ input:focus, textarea:focus {
   white-space: nowrap;
   flex-shrink: 0;
 }
+.post-carousel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  touch-action: pan-y;
+}
+.post-carousel-track {
+  display: flex;
+  transition: transform 0.28s ease;
+}
+.post-carousel-slide {
+  min-width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 520px;
+}
+.post-carousel-slide img {
+  width: 100%;
+  max-height: 520px;
+  object-fit: cover;
+  display: block;
+}
+.post-carousel-counter {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  z-index: 3;
+}
+.post-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.65);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+.post-carousel-arrow.left { left: 8px; }
+.post-carousel-arrow.right { right: 8px; }
+.post-carousel-dots {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  z-index: 3;
+}
+.post-carousel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  padding: 0;
+}
+.post-carousel-dot.active {
+  background: #fff;
+  transform: scale(1.25);
+}
+
 .chat-sticker-video {
   width: 140px;
   height: 140px;
@@ -2676,6 +2750,80 @@ input:focus, textarea:focus {
   white-space: nowrap;
   flex-shrink: 0;
 }
+.post-carousel {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+  touch-action: pan-y;
+}
+.post-carousel-track {
+  display: flex;
+  transition: transform 0.28s ease;
+}
+.post-carousel-slide {
+  min-width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 520px;
+}
+.post-carousel-slide img {
+  width: 100%;
+  max-height: 520px;
+  object-fit: cover;
+  display: block;
+}
+.post-carousel-counter {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  z-index: 3;
+}
+.post-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.65);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+}
+.post-carousel-arrow.left { left: 8px; }
+.post-carousel-arrow.right { right: 8px; }
+.post-carousel-dots {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  z-index: 3;
+}
+.post-carousel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  padding: 0;
+}
+.post-carousel-dot.active {
+  background: #fff;
+  transform: scale(1.25);
+}
+
 .chat-sticker-video {
   width: 140px;
   height: 140px;
