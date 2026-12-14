@@ -626,7 +626,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           >
             {post.media_urls.map((u, idx) => (
               <div key={idx} className="post-carousel-slide">
-                <img src={mediaUrl(u)} alt={`Slide ${idx + 1}`} />
+                <img src={mediaUrl(u)} alt={`Slide ${idx + 1}`} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
               </div>
             ))}
           </div>
@@ -673,6 +673,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               src={mediaUrl(post.media_url)}
               alt="Post media"
               className={`post-media ${zoomedMedia ? 'zoomed-media' : ''}`}
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
               onClick={() => {
                 const next = !zoomedMedia;
                 setZoomedMedia(next);

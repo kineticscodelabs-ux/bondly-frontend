@@ -43,10 +43,37 @@ import {
 
 function MainApp() {
   const { user, loading, logout, socket, onlineUserIds } = useAuth();
-  const [page, setPage] = useState('feed'); // 'feed' | 'explore' | 'messages' | 'notifications' | 'profile'
-  const [profileId, setProfileId] = useState(null);
+  const [page, setPage] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bondly_resume_state') || '{}').page || 'feed';
+    } catch {
+      return 'feed';
+    }
+  });
+  const [profileId, setProfileId] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bondly_resume_state') || '{}').profileId || null;
+    } catch {
+      return null;
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeChatUser, setActiveChatUser] = useState(null);
+  const [activeChatUser, setActiveChatUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('bondly_resume_state') || '{}').activeChatUser || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'bondly_resume_state',
+        JSON.stringify({ page, profileId, activeChatUser })
+      );
+    } catch {}
+  }, [page, profileId, activeChatUser]);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
@@ -242,9 +269,11 @@ function MainApp() {
       if (raw) {
         const saved = JSON.parse(raw);
         if (saved?.peer?.id && Date.now() - (saved.savedAt || 0) < 10 * 60 * 1000) {
-          if (saved.status === 'connected' || saved.status === 'calling') {
+          if (saved.status === 'connected' || saved.status === 'calling' || saved.status === 'reconnecting') {
             setCallState({ ...saved, status: 'reconnecting' });
-            socket.emit('call:rejoin', { to: saved.peer.id, callType: saved.callType });
+            const emitRejoin = () => socket.emit('call:rejoin', { to: saved.peer.id, callType: saved.callType });
+            if (socket.connected) emitRejoin();
+            else socket.once('connect', emitRejoin);
           } else if (saved.status === 'incoming' && saved.offer) {
             setCallState(saved);
           }

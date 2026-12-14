@@ -696,7 +696,36 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                         ) : (
                           <>
                             {m.media_url && m.media_type === 'image' && (
-                              <img src={mediaUrl(m.media_url)} alt="Chat media" className="chat-media" />
+                              <img
+                                src={mediaUrl(m.media_url)}
+                                alt="Chat media"
+                                className="chat-media"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              />
+                            )}
+                            {m.media_url && m.media_type === 'file' && (
+                              <a
+                                href={mediaUrl(m.media_url)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                download
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  padding: '8px 12px',
+                                  borderRadius: '10px',
+                                  background: 'rgba(15, 23, 42, 0.2)',
+                                  color: 'inherit',
+                                  textDecoration: 'none',
+                                  fontWeight: 600,
+                                  fontSize: '0.86rem',
+                                  marginBottom: '4px'
+                                }}
+                              >
+                                <span>📄 {m.content || 'Download File'}</span>
+                                <span style={{ opacity: 0.75 }}>↗</span>
+                              </a>
                             )}
                             {m.media_url && m.media_type === 'sticker_video' && (
                               <video
@@ -706,10 +735,16 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                                 muted
                                 playsInline
                                 className="chat-sticker-video"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
                               />
                             )}
                             {m.media_url && m.media_type === 'video' && (
-                              <video src={mediaUrl(m.media_url)} controls className="chat-media" />
+                              <video
+                                src={mediaUrl(m.media_url)}
+                                controls
+                                className="chat-media"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              />
                             )}
                             {m.media_url && m.media_type === 'audio' && (
                               <audio src={mediaUrl(m.media_url)} controls className="chat-audio" />
@@ -899,11 +934,11 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
             )}
 
             <form className="chat-input-bar" onSubmit={handleSend}>
-              <label className="icon-btn" title="Attach Photo or Video">
+              <label className="icon-btn" title="Attach Photo, Video, or Any File">
                 <Image size={20} />
                 <input
                   type="file"
-                  accept="image/*,video/*"
+                  accept="*/*"
                   hidden
                   onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
                 />

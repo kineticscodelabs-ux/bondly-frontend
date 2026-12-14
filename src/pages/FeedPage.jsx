@@ -26,6 +26,36 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
   const [activeMood, setActiveMood] = useState('auto');
   const [pipelineStats, setPipelineStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [notes, setNotes] = useState([]);
+  const [noteInput, setNoteInput] = useState('');
+  const [postingNote, setPostingNote] = useState(false);
+
+  const loadNotes = () => {
+    apiRequest('/api/phase3/notes')
+      .then((d) => setNotes(d.notes || []))
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadNotes();
+  }, []);
+
+  const handleShareNote = async (e) => {
+    e.preventDefault();
+    if (!noteInput.trim() || postingNote) return;
+    setPostingNote(true);
+    try {
+      const d = await apiRequest('/api/phase3/notes', {
+        method: 'POST',
+        body: JSON.stringify({ content: noteInput.trim() })
+      });
+      if (d.note) setNotes((prev) => [d.note, ...prev]);
+      setNoteInput('');
+    } catch {}
+    finally {
+      setPostingNote(false);
+    }
+  };
 
   useEffect(() => {
     setCategory(forcedCategory || 'all');
@@ -94,6 +124,55 @@ export default function FeedPage({ onOpenProfile, forcedCategory = null }) {
 
   return (
     <div className="feed-column">
+      {!forcedCategory && (
+        <div className="card" style={{ padding: '10px 14px', marginBottom: '12px' }}>
+          <form onSubmit={handleShareNote} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              placeholder="📝 Quick 24h Note (share a thought, song, or link)..."
+              maxLength={280}
+              style={{
+                flex: 1,
+                border: '1px solid var(--border)',
+                borderRadius: '999px',
+                padding: '7px 14px',
+                background: 'var(--surface-alt)',
+                fontSize: '0.84rem'
+              }}
+            />
+            <button type="submit" className="btn-primary btn-xs" disabled={postingNote || !noteInput.trim()}>
+              {postingNote ? '...' : 'Share Note'}
+            </button>
+          </form>
+          {notes.length > 0 && (
+            <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', marginTop: '8px', paddingBottom: '2px' }}>
+              {notes.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => n.user_id && onOpenProfile?.(n.user_id)}
+                  style={{
+                    flexShrink: 0,
+                    maxWidth: '220px',
+                    padding: '6px 10px',
+                    borderRadius: '12px',
+                    background: 'var(--surface-alt)',
+                    border: '1px solid var(--border)',
+                    fontSize: '0.78rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <strong style={{ display: 'block', fontSize: '0.74rem', color: 'var(--primary)' }}>
+                    {n.author_name || 'User'}
+                  </strong>
+                  <span style={{ wordBreak: 'break-word' }}>{n.content}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {!forcedCategory && <StoriesBar onOpenProfile={onOpenProfile} />}
 
       {forcedCategory === 'fragment' && (
