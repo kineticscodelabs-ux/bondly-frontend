@@ -141,12 +141,16 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
 
   const handleFollowToggle = async () => {
     const wasFollowing = !!profile?.isFollowing;
+    const wasPending = !!profile?.hasPendingRequest;
     setProfile((prev) =>
       prev
         ? {
             ...prev,
-            isFollowing: !wasFollowing,
-            followersCount: Math.max(0, (prev.followersCount || 0) + (wasFollowing ? -1 : 1))
+            isFollowing: wasFollowing ? false : !prev.isPrivate,
+            hasPendingRequest: wasFollowing ? false : prev.isPrivate ? !wasPending : false,
+            followersCount: prev.isPrivate && !wasFollowing
+              ? prev.followersCount
+              : Math.max(0, (prev.followersCount || 0) + (wasFollowing ? -1 : 1))
           }
         : prev
     );
@@ -154,7 +158,8 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
       const data = await apiRequest(`/api/users/${profile.id}/follow`, { method: 'POST' });
       setProfile((prev) => ({
         ...prev,
-        isFollowing: data.isFollowing,
+        isFollowing: !!data.isFollowing,
+        hasPendingRequest: !!data.requested,
         followersCount: data.followersCount
       }));
     } catch (err) {
@@ -312,11 +317,17 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                 ) : (
                   <>
                     <button
-                      className={profile.isFollowing ? 'btn-secondary' : 'btn-primary'}
+                      className={profile.isFollowing || profile.hasPendingRequest ? 'btn-secondary' : 'btn-primary'}
                       onClick={handleFollowToggle}
                     >
                       {profile.isFollowing ? <UserCheck size={16} /> : <UserPlus size={16} />}
-                      <span>{profile.isFollowing ? 'Following' : 'Follow'}</span>
+                      <span>
+                        {profile.isFollowing
+                          ? 'Following'
+                          : profile.hasPendingRequest
+                          ? 'Requested'
+                          : 'Follow'}
+                      </span>
                     </button>
                     <button className="btn-secondary" onClick={() => onOpenChat(profile)}>
                       <MessageCircle size={16} /> Message
@@ -364,31 +375,46 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
           </div>
         </div>
 
-        <div className="profile-tabs">
-          <button className={tab === 'posts' ? 'active' : ''} onClick={() => setTab('posts')}>
-            Posts ({regularPosts.length})
-          </button>
-          <button className={tab === 'fragments' ? 'active' : ''} onClick={() => setTab('fragments')}>
-            Fragments ({fragmentPosts.length})
-          </button>
-          <button className={tab === 'vibes' ? 'active' : ''} onClick={() => setTab('vibes')}>
-            Vibes ({vibePosts.length})
-          </button>
-          <button className={tab === 'media' ? 'active' : ''} onClick={() => setTab('media')}>
-            Media ({mediaPosts.length})
-          </button>
-          {isOwnProfile && (
-            <>
-              <button className={tab === 'saved' ? 'active' : ''} onClick={() => setTab('saved')}>
-                Saved
-              </button>
-              <button className={tab === 'archive' ? 'active' : ''} onClick={() => setTab('archive')}>
-                Archive
-              </button>
-            </>
-          )}
-        </div>
+        {profile.canViewContent !== false && (
+          <div className="profile-tabs">
+            <button className={tab === 'posts' ? 'active' : ''} onClick={() => setTab('posts')}>
+              Posts ({regularPosts.length})
+            </button>
+            <button className={tab === 'fragments' ? 'active' : ''} onClick={() => setTab('fragments')}>
+              Fragments ({fragmentPosts.length})
+            </button>
+            <button className={tab === 'vibes' ? 'active' : ''} onClick={() => setTab('vibes')}>
+              Vibes ({vibePosts.length})
+            </button>
+            <button className={tab === 'media' ? 'active' : ''} onClick={() => setTab('media')}>
+              Media ({mediaPosts.length})
+            </button>
+            {isOwnProfile && (
+              <>
+                <button className={tab === 'saved' ? 'active' : ''} onClick={() => setTab('saved')}>
+                  Saved
+                </button>
+                <button className={tab === 'archive' ? 'active' : ''} onClick={() => setTab('archive')}>
+                  Archive
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {profile.canViewContent === false ? (
+        <div className="card empty-state" style={{ padding: '36px 20px', textAlign: 'center' }}>
+          <div style={{ fontSize: 32, marginBottom: 8 }}>🔒</div>
+          <h3 style={{ marginBottom: 6 }}>This Account is Private</h3>
+          <p className="muted">
+            {profile.hasPendingRequest
+              ? 'Follow request sent. Once approved, you can see their posts, vibes, fragments, and stories.'
+              : 'Follow this account to see their photos, videos, posts, vibes, and stories.'}
+          </p>
+        </div>
+      ) : (
+        <>
 
       {suggestions.length > 0 && (
         <div className="card profile-suggestions-card">
@@ -624,6 +650,8 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
             </div>
           )}
         </div>
+      )}
+        </>
       )}
 
       {show2FA && (
