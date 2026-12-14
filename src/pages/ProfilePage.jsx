@@ -17,6 +17,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   const [archivedPosts, setArchivedPosts] = useState([]);
   const [archivedStories, setArchivedStories] = useState([]);
   const [archiveFilter, setArchiveFilter] = useState('all');
+  const [previewItem, setPreviewItem] = useState(null);
   const [tab, setTab] = useState('posts');
   const [loading, setLoading] = useState(true);
 
@@ -440,10 +441,15 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
               <h4 style={{ marginBottom: 8 }}>Archived & Past Stories</h4>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
                 {archivedStories.map((st) => (
-                  <div key={st.id} className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div
+                    key={st.id}
+                    className="card"
+                    style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6, cursor: 'pointer' }}
+                    onClick={() => setPreviewItem({ kind: 'story', item: st })}
+                  >
                     {st.media_url ? (
                       st.media_type === 'video' ? (
-                        <video src={mediaUrl(st.media_url)} controls style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                        <video src={mediaUrl(st.media_url)} muted style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
                       ) : (
                         <img src={mediaUrl(st.media_url)} alt="Story" style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
                       )
@@ -453,13 +459,14 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                       </div>
                     )}
                     <div style={{ fontSize: 11 }} className="muted">
-                      {new Date(st.created_at).toLocaleDateString()}
+                      {new Date(st.created_at).toLocaleDateString()} · Tap to view
                     </div>
                     {st.is_archived ? (
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
-                        onClick={async () => {
+                        onClick={async (e) => {
+                          e.stopPropagation();
                           await apiRequest(`/api/stories/${st.id}/archive`, { method: 'POST' });
                           setArchivedStories((prev) => prev.map((x) => (x.id === st.id ? { ...x, is_archived: 0 } : x)));
                         }}
@@ -488,22 +495,73 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                 <div className="empty-state">No archived items in this category yet.</div>
               );
             }
-            return list.map((p) => (
-              <PostCard
-                key={p.id}
-                post={p}
-                onUpdated={(u) => {
-                  if (!u.is_archived) {
-                    setArchivedPosts((prev) => prev.filter((x) => x.id !== u.id));
-                    setPosts((prev) => [u, ...prev]);
-                  }
-                }}
-                onDeleted={(id) => setArchivedPosts((prev) => prev.filter((x) => x.id !== id))}
-                onOpenProfile={onOpenProfile}
-              />
-            ));
+            return (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
+                {list.map((p) => {
+                  const thumb = p.media_url || (Array.isArray(p.media_urls) && p.media_urls[0]) || '';
+                  return (
+                    <div
+                      key={p.id}
+                      className="card"
+                      style={{ padding: 8, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6 }}
+                      onClick={() => setPreviewItem({ kind: 'post', item: p })}
+                    >
+                      {thumb ? (
+                        p.media_type === 'video' ? (
+                          <video src={mediaUrl(thumb)} muted style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                        ) : (
+                          <img src={mediaUrl(thumb)} alt="Archived" style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                        )
+                      ) : (
+                        <div style={{ height: 150, borderRadius: 8, padding: 10, background: 'var(--bg-elev)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 13, overflow: 'hidden' }}>
+                          {(p.content || 'Post').slice(0, 90)}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 11 }} className="muted">
+                        {(p.category || 'post').toUpperCase()} · Tap to view
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            );
           })()}
         </div>
+      ) : tab === 'saved' ? (
+        savedPosts.length === 0 ? (
+          <div className="card empty-state">No saved posts yet. Tap Save on any post to bookmark it here!</div>
+        ) : (
+          <div className="card" style={{ padding: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
+              {savedPosts.map((p) => {
+                const thumb = p.media_url || (Array.isArray(p.media_urls) && p.media_urls[0]) || '';
+                return (
+                  <div
+                    key={p.id}
+                    className="card"
+                    style={{ padding: 8, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6 }}
+                    onClick={() => setPreviewItem({ kind: 'post', item: p })}
+                  >
+                    {thumb ? (
+                      p.media_type === 'video' ? (
+                        <video src={mediaUrl(thumb)} muted style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                      ) : (
+                        <img src={mediaUrl(thumb)} alt="Saved" style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                      )
+                    ) : (
+                      <div style={{ height: 150, borderRadius: 8, padding: 10, background: 'var(--bg-elev)', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 13, overflow: 'hidden' }}>
+                        {(p.content || 'Post').slice(0, 90)}
+                      </div>
+                    )}
+                    <div style={{ fontSize: 11 }} className="muted">
+                      @{p.author?.username || 'user'} · Tap to view
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )
       ) : tab !== 'media' ? (
         displayedList.length === 0 ? (
           <div className="card empty-state">No {tab} yet.</div>
@@ -720,6 +778,84 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
             if (isOwnProfile) setCurrentUser(updatedUser);
           }}
         />
+      )}
+      {previewItem && (
+        <div className="modal-backdrop" onClick={() => setPreviewItem(null)} style={{ zIndex: 1200 }}>
+          <div
+            className="modal-card"
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 560, width: '94vw', maxHeight: '90vh', overflowY: 'auto', padding: 14 }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <strong>{previewItem.kind === 'story' ? 'Archived Story' : 'Post Preview'}</strong>
+              <button type="button" className="icon-btn" onClick={() => setPreviewItem(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            {previewItem.kind === 'story' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {previewItem.item.media_url ? (
+                  previewItem.item.media_type === 'video' ? (
+                    <video src={mediaUrl(previewItem.item.media_url)} controls autoPlay style={{ width: '100%', maxHeight: '65vh', borderRadius: 10 }} />
+                  ) : (
+                    <img src={mediaUrl(previewItem.item.media_url)} alt="Story" style={{ width: '100%', maxHeight: '65vh', objectFit: 'contain', borderRadius: 10 }} />
+                  )
+                ) : (
+                  <div style={{ minHeight: 240, borderRadius: 10, padding: 20, background: previewItem.item.bg_color || 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 18 }}>
+                    {previewItem.item.text_content || 'Story'}
+                  </div>
+                )}
+                {previewItem.item.text_content && previewItem.item.media_url && (
+                  <p style={{ textAlign: 'center' }}>{previewItem.item.text_content}</p>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {new Date(previewItem.item.created_at).toLocaleString()}
+                  </span>
+                  {previewItem.item.is_archived ? (
+                    <button
+                      type="button"
+                      className="btn-primary btn-sm"
+                      onClick={async () => {
+                        await apiRequest(`/api/stories/${previewItem.item.id}/archive`, { method: 'POST' });
+                        setArchivedStories((prev) => prev.map((x) => (x.id === previewItem.item.id ? { ...x, is_archived: 0 } : x)));
+                        setPreviewItem(null);
+                      }}
+                    >
+                      Unarchive Story
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <PostCard
+                post={previewItem.item}
+                onUpdated={(u) => {
+                  setPreviewItem((prev) => (prev ? { ...prev, item: u } : null));
+                  if (tab === 'archive' && !u.is_archived) {
+                    setArchivedPosts((prev) => prev.filter((x) => x.id !== u.id));
+                    setPosts((prev) => [u, ...prev]);
+                    setPreviewItem(null);
+                  } else if (tab === 'saved') {
+                    setSavedPosts((prev) => (u.isSaved === false ? prev.filter((x) => x.id !== u.id) : prev.map((x) => (x.id === u.id ? u : x))));
+                  } else {
+                    setPosts((prev) => prev.map((x) => (x.id === u.id ? u : x)));
+                  }
+                }}
+                onDeleted={(id) => {
+                  setArchivedPosts((prev) => prev.filter((x) => x.id !== id));
+                  setSavedPosts((prev) => prev.filter((x) => x.id !== id));
+                  setPosts((prev) => prev.filter((x) => x.id !== id));
+                  setPreviewItem(null);
+                }}
+                onOpenProfile={(uid) => {
+                  setPreviewItem(null);
+                  onOpenProfile?.(uid);
+                }}
+              />
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
