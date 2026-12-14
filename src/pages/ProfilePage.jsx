@@ -793,13 +793,35 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                         </div>
                       </div>
                       {u.id !== currentUser?.id && (
-                        <button
-                          type="button"
-                          className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
-                          onClick={() => handleToggleFollowUser(u.id)}
-                        >
-                          {u.isFollowing ? 'Unfollow' : 'Follow'}
-                        </button>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button
+                            type="button"
+                            className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                            onClick={() => handleToggleFollowUser(u.id)}
+                          >
+                            {u.isFollowing ? 'Unfollow' : 'Follow'}
+                          </button>
+                          {isOwnProfile && followModal.kind === 'followers' && (
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                              onClick={async () => {
+                                try {
+                                  const d = await apiRequest(`/api/users/followers/${u.id}`, { method: 'DELETE' });
+                                  setFollowModal((prev) =>
+                                    prev ? { ...prev, users: prev.users.filter((x) => x.id !== u.id) } : null
+                                  );
+                                  setProfile((prev) => (prev ? { ...prev, followersCount: d.followersCount } : prev));
+                                } catch (err) {
+                                  alert(err.message || 'Failed to remove follower');
+                                }
+                              }}
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}
