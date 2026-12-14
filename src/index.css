@@ -764,10 +764,10 @@ input:focus, textarea:focus {
 
 .post-actions-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-top: 1px solid var(--border);
   padding-top: 6px;
-  gap: 4px;
+  gap: 2px;
 }
 .reaction-trigger-wrap { position: relative; }
 .reaction-picker {
@@ -791,11 +791,12 @@ input:focus, textarea:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 9px;
+  gap: 5px;
+  padding: 8px 4px;
   border-radius: 10px;
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
   color: var(--text-muted);
 }
 .action-btn:hover { background: var(--bg); color: var(--text); }
