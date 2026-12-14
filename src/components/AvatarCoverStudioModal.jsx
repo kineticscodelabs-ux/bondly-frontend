@@ -415,6 +415,18 @@ export default function AvatarCoverStudioModal({ initialMode = 'avatar', current
                     hidden
                     onChange={(e) => {
                       const f = e.target.files?.[0];
+                      if (f) submitProfileUpdate({ cover: f });
+                    }}
+                  />
+                </label>
+                <label className="btn-secondary btn-full" style={{ cursor: 'pointer', textAlign: 'center' }}>
+                  <Upload size={16} /> Upload &amp; Crop Cover
+                  <input
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
                       if (f) setCropFile(f);
                     }}
                   />

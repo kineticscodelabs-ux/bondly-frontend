@@ -1037,8 +1037,8 @@ input:focus, textarea:focus {
 
 /* Profile Page */
 .profile-header-card { padding: 0; overflow: hidden; }
-.profile-cover-wrap { height: 220px; background: #cbd5e1; }
-.profile-cover { width: 100%; height: 100%; object-fit: cover; }
+.profile-cover-wrap { min-height: 160px; max-height: 360px; height: auto; background: #0f172a; overflow: hidden; }
+.profile-cover { width: 100%; height: auto; max-height: 360px; object-fit: cover; display: block; }
 .profile-info-bar { padding: 0 20px 16px; position: relative; }
 .profile-avatar-wrap { margin-top: -54px; margin-bottom: 10px; }
 .profile-avatar {
