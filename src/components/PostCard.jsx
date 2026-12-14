@@ -70,6 +70,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [resolvedEmbed, setResolvedEmbed] = useState(null);
   const touchStartXRef = useRef(null);
   const longPressTimerRef = useRef(null);
+  const longPressedRef = useRef(false);
   const musicAudioRef = useRef(null);
 
   const detectedEmbed = extractSocialEmbed(post.content);
@@ -952,12 +953,36 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
             <button
               type="button"
               className={`action-btn ${post.userReaction ? 'reacted' : ''}`}
-              onClick={() => handleReact(post.userReaction || 'like')}
+              onClick={() => {
+                if (longPressedRef.current) {
+                  longPressedRef.current = false;
+                  return;
+                }
+                handleReact(post.userReaction || 'like');
+              }}
               onTouchStart={() => {
-                longPressTimerRef.current = setTimeout(() => setShowReactions(true), 320);
+                longPressedRef.current = false;
+                longPressTimerRef.current = setTimeout(() => {
+                  longPressedRef.current = true;
+                  setShowReactions(true);
+                }, 320);
               }}
               onTouchEnd={() => clearTimeout(longPressTimerRef.current)}
               onTouchMove={() => clearTimeout(longPressTimerRef.current)}
+              onMouseDown={() => {
+                longPressedRef.current = false;
+                longPressTimerRef.current = setTimeout(() => {
+                  longPressedRef.current = true;
+                  setShowReactions(true);
+                }, 320);
+              }}
+              onMouseUp={() => clearTimeout(longPressTimerRef.current)}
+              onMouseLeave={() => clearTimeout(longPressTimerRef.current)}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setShowReactions(true);
+              }}
+              title="Tap to Like · Hold for all reactions"
             >
               {activeReactionObj ? (
                 <span>{activeReactionObj.emoji}</span>
@@ -965,14 +990,6 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
                 <ThumbsUp size={17} />
               )}
               <span>{activeReactionObj ? activeReactionObj.label : 'Like'}</span>
-            </button>
-            <button
-              type="button"
-              className="action-btn reaction-more-btn"
-              title="Choose reaction"
-              onClick={() => setShowReactions((s) => !s)}
-            >
-              <SmilePlus size={15} />
             </button>
           </div>
         </div>
