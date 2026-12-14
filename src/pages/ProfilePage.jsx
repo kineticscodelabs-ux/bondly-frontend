@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import CreatePost from '../components/CreatePost';
 import AvatarCoverStudioModal from '../components/AvatarCoverStudioModal';
-import { MapPin, Edit3, UserPlus, UserCheck, MessageCircle, Phone, Video, Camera, X, ShieldCheck, Pin, ArrowUp, ArrowDown } from 'lucide-react';
+import { MapPin, Globe, Edit3, UserPlus, UserCheck, MessageCircle, Phone, Video, Camera, X, ShieldCheck, Pin, ArrowUp, ArrowDown } from 'lucide-react';
 
 export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpenProfile }) {
   const { user: currentUser, setUser: setCurrentUser } = useAuth();
@@ -333,6 +333,19 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
             </div>
 
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+            {profile.website && (
+              <p style={{ margin: '4px 0 8px' }}>
+                <a
+                  href={/^https?:\/\//i.test(profile.website) ? profile.website : `https://${profile.website}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--accent)', fontWeight: 500, fontSize: 14, textDecoration: 'none' }}
+                >
+                  <Globe size={14} />
+                  <span>{profile.website.replace(/^https?:\/\//i, '')}</span>
+                </a>
+              </p>
+            )}
 
             <div className="profile-meta-row">
               {profile.location && (
