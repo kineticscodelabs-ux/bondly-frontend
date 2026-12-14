@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
+import { extractSocialEmbed } from '../utils/embedLinks';
 import { trackEvent, sendMlFeedback } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -563,6 +564,31 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         )
       )}
 
+      {(() => {
+        const embed = extractSocialEmbed(post.content);
+        if (!embed || post.media_url || (post.media_urls && post.media_urls.length > 0)) return null;
+        return (
+          <div className="post-embed-card">
+            <iframe
+              src={embed.embedUrl}
+              title={embed.label}
+              className={`post-embed-frame ${embed.provider === 'instagram' ? 'ig-frame' : 'yt-frame'}`}
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+              loading="lazy"
+            />
+            <a
+              href={embed.originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="post-embed-link"
+            >
+              Open on {embed.provider === 'instagram' ? 'Instagram' : 'YouTube'} ↗
+            </a>
+          </div>
+        );
+      })()}
+
       {post.media_urls && post.media_urls.length > 1 ? (
         <div
           className="post-carousel"
@@ -648,6 +674,31 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           </div>
         )
       )}
+
+      {(() => {
+        const embed = extractSocialEmbed(post.content);
+        if (!embed || post.media_url || (post.media_urls && post.media_urls.length > 0)) return null;
+        return (
+          <div className="post-embed-card">
+            <iframe
+              src={embed.embedUrl}
+              title={embed.label}
+              className={`post-embed-frame ${embed.provider === 'instagram' ? 'ig-frame' : 'yt-frame'}`}
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+              loading="lazy"
+            />
+            <a
+              href={embed.originalUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="post-embed-link"
+            >
+              Open on {embed.provider === 'instagram' ? 'Instagram' : 'YouTube'} ↗
+            </a>
+          </div>
+        );
+      })()}
 
       {post.media_url && post.media_type === 'video' && (
         <div className="post-media-wrap">

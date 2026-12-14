@@ -2587,6 +2587,35 @@ input:focus, textarea:focus {
   transform: scale(1.25);
 }
 
+.post-embed-card {
+  margin: 8px -16px 10px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.post-embed-frame {
+  width: 100%;
+  border: none;
+  display: block;
+  background: #000;
+}
+.post-embed-frame.ig-frame {
+  height: 480px;
+}
+.post-embed-frame.yt-frame {
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+}
+.post-embed-link {
+  display: block;
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
+}
+
 .chat-sticker-video {
   width: 140px;
   height: 140px;
@@ -2824,6 +2853,35 @@ input:focus, textarea:focus {
 .post-carousel-dot.active {
   background: #fff;
   transform: scale(1.25);
+}
+
+.post-embed-card {
+  margin: 8px -16px 10px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.post-embed-frame {
+  width: 100%;
+  border: none;
+  display: block;
+  background: #000;
+}
+.post-embed-frame.ig-frame {
+  height: 480px;
+}
+.post-embed-frame.yt-frame {
+  aspect-ratio: 16 / 9;
+  min-height: 240px;
+}
+.post-embed-link {
+  display: block;
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--primary);
+  text-decoration: none;
 }
 
 .chat-sticker-video {

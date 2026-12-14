@@ -1,0 +1,32 @@
+export function extractSocialEmbed(text) {
+  if (!text || typeof text !== 'string') return null;
+
+  // Match Instagram Post / Reel / TV URLs
+  const igMatch = text.match(/https?:\/\/(?:www\.)?instagram\.com\/(p|reel|reels|tv)\/([A-Za-z0-9_-]+)/i);
+  if (igMatch) {
+    const kind = igMatch[1].toLowerCase() === 'p' ? 'p' : 'reel';
+    const code = igMatch[2];
+    return {
+      provider: 'instagram',
+      label: kind === 'reel' ? 'Instagram Reel' : 'Instagram Post',
+      originalUrl: igMatch[0],
+      embedUrl: `https://www.instagram.com/${kind}/${code}/embed/`
+    };
+  }
+
+  // Match YouTube Watch, Shorts, and youtu.be URLs
+  const ytMatch = text.match(
+    /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i
+  );
+  if (ytMatch) {
+    const videoId = ytMatch[1];
+    return {
+      provider: 'youtube',
+      label: text.includes('/shorts/') ? 'YouTube Shorts' : 'YouTube Video',
+      originalUrl: ytMatch[0],
+      embedUrl: `https://www.youtube.com/embed/${videoId}`
+    };
+  }
+
+  return null;
+}

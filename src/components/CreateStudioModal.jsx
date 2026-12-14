@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest } from '../api';
+import { extractSocialEmbed } from '../utils/embedLinks';
 import { INSTAGRAM_FILTERS, buildFilterString, bakeFilteredImage } from '../utils/imageFilters';
 import GifPicker from './GifPicker';
 import MusicPickerModal from './MusicPickerModal';
@@ -684,6 +685,23 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
                   </div>
                 )}
                 <p className="studio-post-live-text">{content || 'Your caption preview...'}</p>
+                {(() => {
+                  const detectedEmbed = extractSocialEmbed(content);
+                  if (!detectedEmbed || previews.length > 0) return null;
+                  return (
+                    <div className="post-embed-card" style={{ margin: '8px 0 0' }}>
+                      <div style={{ padding: '6px 10px', fontSize: '0.76rem', fontWeight: 600, color: 'var(--primary)' }}>
+                        🔗 {detectedEmbed.label} Embed Detected
+                      </div>
+                      <iframe
+                        src={detectedEmbed.embedUrl}
+                        title={detectedEmbed.label}
+                        className={`post-embed-frame ${detectedEmbed.provider === 'instagram' ? 'ig-frame' : 'yt-frame'}`}
+                        loading="lazy"
+                      />
+                    </div>
+                  );
+                })()}
                 {previews.length > 0 && (
                   <div className={`studio-preview-grid count-${Math.min(previews.length, 4)}`} style={{ marginTop: '6px' }}>
                     {previews.map((p, idx) =>
