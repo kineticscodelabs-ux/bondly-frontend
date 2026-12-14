@@ -689,6 +689,14 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
               checked={settings.allow_story_replies}
               onChange={(v) => updateSetting({ allow_story_replies: v })}
             />
+            <div style={{ marginTop: 18 }}>
+              {renderRelationSection(
+                'hide_story',
+                'Hide my story from',
+                'Selected people will not see any of your stories.',
+                relations.hideStory || []
+              )}
+            </div>
           </div>
         )}
 

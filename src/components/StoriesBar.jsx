@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Archive, Image, Type, Music, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Archive, Share2, Image, Type, Music, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
 const GRADIENTS = [
   'linear-gradient(135deg, #6366f1, #ec4899)',
@@ -23,6 +23,8 @@ export default function StoriesBar({ onOpenProfile }) {
   const [storyMuted, setStoryMuted] = useState(false);
   const [storyMusicPlaying, setStoryMusicPlaying] = useState(false);
   const [showActivity, setShowActivity] = useState(false);
+  const [showShareStory, setShowShareStory] = useState(false);
+  const [sharePeers, setSharePeers] = useState([]);
   const storyAudioRef = useRef(null);
   const storyVideoRef = useRef(null);
 
@@ -422,6 +424,20 @@ export default function StoriesBar({ onOpenProfile }) {
                 >
                   {storyMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 </button>
+                <button
+                  type="button"
+                  className="icon-btn-dark"
+                  title="Share Story"
+                  onClick={async () => {
+                    setShowShareStory(true);
+                    try {
+                      const d = await apiRequest('/api/users/suggestions');
+                      setSharePeers(d.users || []);
+                    } catch {}
+                  }}
+                >
+                  <Share2 size={18} />
+                </button>
                 {currentStory.user_id === user?.id && (
                   <>
                     <button className="icon-btn-dark" onClick={handleArchiveStory} title="Archive Story">
@@ -774,6 +790,72 @@ export default function StoriesBar({ onOpenProfile }) {
                 </button>
               </form>
             </div>
+
+            {showShareStory && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  right: 12,
+                  bottom: 84,
+                  maxHeight: '50vh',
+                  overflowY: 'auto',
+                  background: 'var(--bg-card, #111827)',
+                  color: 'var(--text, #fff)',
+                  borderRadius: 14,
+                  padding: 14,
+                  zIndex: 45,
+                  boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+                  border: '1px solid var(--border, rgba(255,255,255,0.12))'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong>Share Story to Chat</strong>
+                  <button type="button" className="icon-btn" onClick={() => setShowShareStory(false)}>
+                    <X size={16} />
+                  </button>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={async () => {
+                      const payload = `Shared ${currentGroup.user.name}'s story: ${currentStory.text_content || currentStory.media_url || ''}`.trim();
+                      const fd = new FormData();
+                      fd.append('content', payload);
+                      await apiRequest(`/api/messages/${user.id}`, { method: 'POST', body: fd });
+                      setShowShareStory(false);
+                      setFeedbackMsg('Saved to My Chat!');
+                    }}
+                  >
+                    Send to My Chat (You)
+                  </button>
+                  {sharePeers.map((peer) => (
+                    <div key={peer.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <img src={mediaUrl(peer.avatar)} alt={peer.name} className="avatar-xs" />
+                        <span>{peer.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary btn-xs"
+                        onClick={async () => {
+                          const payload = `Shared ${currentGroup.user.name}'s story: ${currentStory.text_content || currentStory.media_url || ''}`.trim();
+                          const fd = new FormData();
+                          fd.append('content', payload);
+                          await apiRequest(`/api/messages/${peer.id}`, { method: 'POST', body: fd });
+                          setShowShareStory(false);
+                          setFeedbackMsg(`Shared to ${peer.name}!`);
+                        }}
+                      >
+                        Send
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

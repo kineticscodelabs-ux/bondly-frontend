@@ -77,10 +77,25 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
   const [scheduledFor, setScheduledFor] = useState('');
   const [isTrial, setIsTrial] = useState(false);
 
-  // Story extras
+  // Story & Post Audience
   const [storyBg, setStoryBg] = useState(STORY_GRADIENTS[0]);
   const [storyAudience, setStoryAudience] = useState('public');
+  const [audienceUsers, setAudienceUsers] = useState([]);
+  const [audienceQuery, setAudienceQuery] = useState('');
+  const [audienceResults, setAudienceResults] = useState([]);
   const [storyFont, setStoryFont] = useState('modern');
+
+  useEffect(() => {
+    if (storyAudience !== 'exclude' && storyAudience !== 'only') return;
+    const q = audienceQuery.trim();
+    const timer = setTimeout(async () => {
+      try {
+        const d = await apiRequest(q ? `/api/users/search?q=${encodeURIComponent(q)}` : '/api/users/suggestions');
+        setAudienceResults(d.users || []);
+      } catch {}
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [storyAudience, audienceQuery]);
   const [musicTag, setMusicTag] = useState('');
   const [storyPollQ, setStoryPollQ] = useState('');
   const [storyPollOpts, setStoryPollOpts] = useState('');
@@ -206,6 +221,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
           fd.append('textContent', storyTxt);
           fd.append('bgColor', storyBg);
           fd.append('audience', storyAudience);
+          fd.append('audienceUsers', JSON.stringify(audienceUsers.map((u) => u.id)));
           if (idx === 0) {
             if (storyPollQ.trim() && storyPollOpts.trim()) {
               fd.append('stickerPollQ', storyPollQ.trim());
@@ -262,6 +278,8 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
       if (amaQuestion.trim()) fd.append('amaQuestion', amaQuestion.trim());
       if (scheduledFor) fd.append('scheduledAt', String(new Date(scheduledFor).getTime()));
       if (selectedMusic) fd.append('music', JSON.stringify(selectedMusic));
+      fd.append('audience', storyAudience);
+      fd.append('audienceUsers', JSON.stringify(audienceUsers.map((u) => u.id)));
 
       const d = await apiRequest('/api/posts', { method: 'POST', body: fd });
       resetAll();
@@ -740,6 +758,71 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
                         <img key={idx} src={p.url} alt="" style={{ filter: activeFilterCss }} />
                       )
                     )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="card" style={{ padding: '10px 12px', marginTop: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <strong style={{ fontSize: 13 }}>Audience &amp; Privacy</strong>
+              <select
+                className="select-input"
+                value={storyAudience}
+                onChange={(e) => setStoryAudience(e.target.value)}
+                style={{ width: 'auto', minWidth: 180 }}
+              >
+                <option value="public">🌍 Everyone (Public)</option>
+                <option value="followers">👥 My Followers</option>
+                <option value="close_friends">⭐ Close Friends</option>
+                <option value="exclude">🚫 Exclude People...</option>
+                <option value="only">🔒 Only Share With...</option>
+              </select>
+            </div>
+
+            {(storyAudience === 'exclude' || storyAudience === 'only') && (
+              <div style={{ marginTop: 8 }}>
+                <input
+                  type="text"
+                  placeholder={storyAudience === 'exclude' ? 'Search people to hide from...' : 'Search people to share only with...'}
+                  value={audienceQuery}
+                  onChange={(e) => setAudienceQuery(e.target.value)}
+                  style={{ width: '100%', marginBottom: 6 }}
+                />
+                {audienceUsers.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                    {audienceUsers.map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        className="btn-secondary btn-xs"
+                        onClick={() => setAudienceUsers((prev) => prev.filter((x) => x.id !== u.id))}
+                      >
+                        @{u.username} ×
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {audienceResults.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', maxHeight: 90, overflowY: 'auto' }}>
+                    {audienceResults.slice(0, 8).map((u) => {
+                      const picked = audienceUsers.some((x) => x.id === u.id);
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          className={picked ? 'btn-primary btn-xs' : 'btn-ghost btn-xs'}
+                          onClick={() =>
+                            setAudienceUsers((prev) =>
+                              picked ? prev.filter((x) => x.id !== u.id) : [...prev, u]
+                            )
+                          }
+                        >
+                          {picked ? '✓ ' : '+ '}{u.name} (@{u.username})
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
