@@ -22,6 +22,7 @@ export default function StoriesBar({ onOpenProfile }) {
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [storyMuted, setStoryMuted] = useState(false);
   const [storyMusicPlaying, setStoryMusicPlaying] = useState(false);
+  const [showActivity, setShowActivity] = useState(false);
   const storyAudioRef = useRef(null);
   const storyVideoRef = useRef(null);
 
@@ -642,14 +643,114 @@ export default function StoriesBar({ onOpenProfile }) {
 
             {feedbackMsg && <div className="story-feedback-pill">{feedbackMsg}</div>}
 
-            {(currentStory.reactions?.length > 0 || currentStory.replies?.length > 0) && (
-              <div className="story-stats-strip">
-                {currentStory.reactions?.length > 0 && (
-                  <span>❤️ {currentStory.reactions.length} reaction{currentStory.reactions.length > 1 ? 's' : ''}</span>
+            {(currentStory.user_id === user?.id || currentStory.reactions?.length > 0 || currentStory.replies?.length > 0) && (
+              <button
+                type="button"
+                className="story-stats-strip"
+                style={{
+                  position: 'relative',
+                  zIndex: 25,
+                  cursor: 'pointer',
+                  border: 'none',
+                  width: 'fit-content',
+                  margin: '0 auto 6px'
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowActivity((s) => !s);
+                }}
+              >
+                <span>❤️ {currentStory.reactions?.length || 0}</span>
+                <span>💬 {currentStory.replies?.length || 0}</span>
+                <span style={{ opacity: 0.85, fontSize: 11 }}>· Tap to view activity</span>
+              </button>
+            )}
+
+            {showActivity && (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute',
+                  left: 12,
+                  right: 12,
+                  bottom: 84,
+                  maxHeight: '55vh',
+                  overflowY: 'auto',
+                  background: 'var(--bg-card, #111827)',
+                  color: 'var(--text, #fff)',
+                  borderRadius: 14,
+                  padding: 14,
+                  zIndex: 40,
+                  boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+                  border: '1px solid var(--border, rgba(255,255,255,0.12))'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <strong>Story Activity</strong>
+                  <button type="button" className="icon-btn" onClick={() => setShowActivity(false)}>
+                    <X size={16} />
+                  </button>
+                </div>
+
+                {currentStory.sticker_poll_q && (
+                  <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: '1px solid var(--border, rgba(255,255,255,0.1))' }}>
+                    <strong style={{ fontSize: 13 }}>📊 {currentStory.sticker_poll_q}</strong>
+                    {(currentStory.sticker_poll_opts || []).map((opt, idx) => {
+                      const votesObj = currentStory.sticker_poll_votes || {};
+                      const total = Object.keys(votesObj).length;
+                      const count = Object.values(votesObj).filter((v) => v === idx).length;
+                      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                      return (
+                        <div key={opt} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginTop: 4 }}>
+                          <span>{opt}</span>
+                          <span className="muted">{pct}% ({count})</span>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
-                {currentStory.replies?.length > 0 && (
-                  <span>💬 {currentStory.replies.length} repl{currentStory.replies.length > 1 ? 'ies' : 'y'}</span>
-                )}
+
+                <div style={{ marginBottom: 12 }}>
+                  <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>
+                    Reactions ({currentStory.reactions?.length || 0})
+                  </strong>
+                  {!currentStory.reactions?.length ? (
+                    <p className="muted" style={{ fontSize: 12 }}>No reactions yet.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {currentStory.reactions.map((r) => (
+                        <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <img src={mediaUrl(r.avatar)} alt={r.name} className="avatar-xs" />
+                            <span>{r.name}</span>
+                          </div>
+                          <span>{r.type}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>
+                    Replies & Comments ({currentStory.replies?.length || 0})
+                  </strong>
+                  {!currentStory.replies?.length ? (
+                    <p className="muted" style={{ fontSize: 12 }}>No replies yet.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {currentStory.replies.map((rep) => (
+                        <div key={rep.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13 }}>
+                          <img src={mediaUrl(rep.avatar)} alt={rep.name} className="avatar-xs" />
+                          <div>
+                            <strong>{rep.name}</strong>
+                            <div style={{ fontSize: 12 }}>{rep.text}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
