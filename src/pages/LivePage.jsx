@@ -26,6 +26,15 @@ export default function LivePage() {
 
   const videoRef = useRef(null);
   const localStreamRef = useRef(null);
+  const livePeersRef = useRef(new Map());
+  const watcherPcRef = useRef(null);
+
+  const RTC_CFG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  };
 
   const loadStreams = async () => {
     try {
@@ -74,12 +83,73 @@ export default function LivePage() {
       }
     };
 
+    const onWatcherJoin = async ({ streamId, watcherId }) => {
+      if (!activeStream || activeStream.id !== streamId || activeStream.host_id !== user?.id) return;
+      if (!localStreamRef.current) return;
+      try {
+        livePeersRef.current.get(watcherId)?.close();
+        const pc = new RTCPeerConnection(RTC_CFG);
+        livePeersRef.current.set(watcherId, pc);
+        localStreamRef.current.getTracks().forEach((t) => pc.addTrack(t, localStreamRef.current));
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate) {
+            socket.emit('live:ice', { to: watcherId, streamId, candidate: ev.candidate });
+          }
+        };
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit('live:offer', { to: watcherId, streamId, offer });
+      } catch {}
+    };
+
+    const onLiveOffer = async ({ from, streamId, offer }) => {
+      if (!activeStream || activeStream.id !== streamId) return;
+      try {
+        watcherPcRef.current?.close();
+        const pc = new RTCPeerConnection(RTC_CFG);
+        watcherPcRef.current = pc;
+        pc.ontrack = (ev) => {
+          if (videoRef.current && ev.streams?.[0]) {
+            videoRef.current.srcObject = ev.streams[0];
+            videoRef.current.play().catch(() => {});
+          }
+        };
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate) {
+            socket.emit('live:ice', { to: from, streamId, candidate: ev.candidate });
+          }
+        };
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket.emit('live:answer', { to: from, streamId, answer });
+      } catch {}
+    };
+
+    const onLiveAnswer = async ({ from, answer }) => {
+      const pc = livePeersRef.current.get(from);
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(answer)).catch(() => {});
+      }
+    };
+
+    const onLiveIce = async ({ from, candidate }) => {
+      const pc = livePeersRef.current.get(from) || watcherPcRef.current;
+      if (pc && candidate) {
+        await pc.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+      }
+    };
+
     socket.on('live:started', onStarted);
     socket.on('live:ended', onEnded);
     socket.on('live:viewers', onViewers);
     socket.on('live:comment', onComment);
     socket.on('live:reaction', onReaction);
     socket.on('covibe:sync', onCoVibeSync);
+    socket.on('live:watcher-join', onWatcherJoin);
+    socket.on('live:offer', onLiveOffer);
+    socket.on('live:answer', onLiveAnswer);
+    socket.on('live:ice', onLiveIce);
     return () => {
       socket.off('live:started', onStarted);
       socket.off('live:ended', onEnded);
@@ -87,10 +157,18 @@ export default function LivePage() {
       socket.off('live:comment', onComment);
       socket.off('live:reaction', onReaction);
       socket.off('covibe:sync', onCoVibeSync);
+      socket.off('live:watcher-join', onWatcherJoin);
+      socket.off('live:offer', onLiveOffer);
+      socket.off('live:answer', onLiveAnswer);
+      socket.off('live:ice', onLiveIce);
     };
-  }, [socket, activeStream?.id]);
+  }, [socket, activeStream?.id, user?.id]);
 
   const stopLocalMedia = () => {
+    livePeersRef.current.forEach((pc) => pc.close());
+    livePeersRef.current.clear();
+    watcherPcRef.current?.close();
+    watcherPcRef.current = null;
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((t) => t.stop());
       localStreamRef.current = null;
@@ -128,6 +206,9 @@ export default function LivePage() {
     setActiveStream(s);
     setComments([]);
     socket?.emit('live:join', { streamId: s.id });
+    if (s.host_id && s.host_id !== user?.id) {
+      socket?.emit('live:watcher-join', { streamId: s.id, hostId: s.host_id });
+    }
   };
 
   const handleLeaveOrEnd = async () => {
@@ -137,6 +218,7 @@ export default function LivePage() {
       stopLocalMedia();
     } else {
       socket?.emit('live:leave', { streamId: activeStream.id });
+      stopLocalMedia();
     }
     setActiveStream(null);
     loadStreams();

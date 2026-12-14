@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
 import { trackEvent } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
-import { Users, Plus, Send, BarChart2, X, Paperclip, FileText } from 'lucide-react';
+import { Users, Plus, Send, BarChart2, X, Paperclip, FileText, Mic, Square } from 'lucide-react';
 
 export default function GroupsPage() {
   const { user, socket } = useAuth();
@@ -12,6 +12,36 @@ export default function GroupsPage() {
   const [text, setText] = useState('');
   const [mediaFile, setMediaFile] = useState(null);
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const chunksRef = useRef([]);
+
+  const toggleRecording = async () => {
+    if (recording) {
+      mediaRecorderRef.current?.stop();
+      setRecording(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mr.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      mr.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const f = new File([blob], `group-voice-${Date.now()}.webm`, { type: 'audio/webm' });
+        setMediaFile(f);
+        stream.getTracks().forEach((t) => t.stop());
+      };
+      mr.start();
+      mediaRecorderRef.current = mr;
+      setRecording(true);
+    } catch {
+      alert('Microphone permission required to record voice notes.');
+    }
+  };
 
   // Create group modal
   const [showCreate, setShowCreate] = useState(false);
@@ -239,6 +269,8 @@ export default function GroupsPage() {
                                 <img src={mediaUrl(m.media_url)} alt={m.file_name || 'Attachment'} style={{ maxWidth: 240, borderRadius: 8, display: 'block' }} />
                               ) : m.media_type === 'video' ? (
                                 <video src={mediaUrl(m.media_url)} controls style={{ maxWidth: 240, borderRadius: 8, display: 'block' }} />
+                              ) : m.media_type === 'audio' ? (
+                                <audio src={mediaUrl(m.media_url)} controls style={{ maxWidth: 240 }} />
                               ) : (
                                 <a
                                   href={mediaUrl(m.media_url)}
@@ -282,6 +314,15 @@ export default function GroupsPage() {
                 onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
               />
             </label>
+            <button
+              type="button"
+              className={`icon-btn ${recording ? 'active' : ''}`}
+              title={recording ? 'Stop recording' : 'Record voice note'}
+              onClick={toggleRecording}
+              style={{ flexShrink: 0, color: recording ? '#ef4444' : undefined }}
+            >
+              {recording ? <Square size={16} /> : <Mic size={16} />}
+            </button>
             <input
               placeholder={`Message ${activeGroup.name}...`}
               value={text}

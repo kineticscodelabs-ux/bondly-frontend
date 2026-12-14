@@ -69,6 +69,18 @@ function MainApp() {
   });
 
   useEffect(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const sTitle = sp.get('share_title') || '';
+      const sText = sp.get('share_text') || '';
+      const sUrl = sp.get('share_url') || '';
+      const combined = [sTitle, sText, sUrl].filter(Boolean).join('\n').trim();
+      if (combined) {
+        localStorage.setItem('bondly_post_draft', combined);
+        window.history.replaceState({}, '', '/');
+        setStudioTab('post');
+      }
+    } catch {}
     const onTagSearch = (e) => {
       const tag = e.detail?.tag || '';
       if (!tag) return;
@@ -761,7 +773,10 @@ function MainApp() {
         open={Boolean(studioTab)}
         initialTab={studioTab || 'post'}
         onClose={() => setStudioTab(null)}
-        onCreated={() => setPage('feed')}
+        onCreated={() => {
+          try { localStorage.removeItem('bondly_post_draft'); } catch {}
+          setPage('feed');
+        }}
         onGoLive={() => setPage('live')}
       />
     </div>

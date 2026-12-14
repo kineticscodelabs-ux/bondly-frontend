@@ -310,10 +310,17 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       }
     };
 
+    const onMessagesRead = ({ by }) => {
+      if (activeChatUser?.id === by) {
+        setMessages((prev) => prev.map((m) => (m.sender_id === user?.id ? { ...m, is_read: 1 } : m)));
+      }
+    };
+
     socket.on('message:new', onNewMessage);
     socket.on('message:updated', onMessageUpdated);
     socket.on('message:deleted', onMessageDeleted);
     socket.on('message:reaction', onMessageReaction);
+    socket.on('message:read', onMessagesRead);
     socket.on('typing:start', onTypingStart);
     socket.on('typing:stop', onTypingStop);
     socket.on('message:vanish_cleared', onVanishCleared);
@@ -324,6 +331,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
       socket.off('message:updated', onMessageUpdated);
       socket.off('message:deleted', onMessageDeleted);
       socket.off('message:reaction', onMessageReaction);
+      socket.off('message:read', onMessagesRead);
       socket.off('typing:start', onTypingStart);
       socket.off('typing:stop', onTypingStop);
       clearTimeout(peerTypingTimeoutRef.current);
@@ -593,6 +601,8 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                       ? 'Typing...'
                       : isPeerOnline
                       ? 'Active now'
+                      : activeChatUser.last_seen
+                      ? `Last seen ${new Date(activeChatUser.last_seen).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                       : 'Offline'}
                   </span>
                 </div>
@@ -817,6 +827,20 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                         )}
                         {m.reaction && !isDeletedAll && (
                           <span className="msg-reaction-pill">{m.reaction}</span>
+                        )}
+                        {isMine && !isDeletedAll && activeChatUser?.id !== user?.id && (
+                          <span
+                            title={m.is_read ? 'Seen' : 'Sent'}
+                            style={{
+                              fontSize: 10,
+                              marginLeft: 6,
+                              color: m.is_read ? '#38bdf8' : 'inherit',
+                              opacity: m.is_read ? 1 : 0.7,
+                              fontWeight: 700
+                            }}
+                          >
+                            {m.is_read ? '✓✓' : '✓'}
+                          </span>
                         )}
                       </div>
 

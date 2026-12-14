@@ -13,8 +13,17 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
 
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
+  const [savedPosts, setSavedPosts] = useState([]);
   const [tab, setTab] = useState('posts');
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (tab === 'saved' && isOwnProfile) {
+      apiRequest('/api/posts/saved')
+        .then((d) => setSavedPosts(d.posts || []))
+        .catch(() => {});
+    }
+  }, [tab, isOwnProfile]);
 
   // Edit profile modal
   const [showEdit, setShowEdit] = useState(false);
@@ -229,6 +238,8 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
       ? fragmentPosts
       : tab === 'vibes'
       ? vibePosts
+      : tab === 'saved'
+      ? savedPosts
       : [];
 
   return (
@@ -340,6 +351,11 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
           <button className={tab === 'media' ? 'active' : ''} onClick={() => setTab('media')}>
             Media ({mediaPosts.length})
           </button>
+          {isOwnProfile && (
+            <button className={tab === 'saved' ? 'active' : ''} onClick={() => setTab('saved')}>
+              Saved
+            </button>
+          )}
         </div>
       </div>
 

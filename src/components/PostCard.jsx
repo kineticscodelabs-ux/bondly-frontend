@@ -26,7 +26,9 @@ import {
   Pause,
   ChevronLeft,
   ChevronRight,
-  X
+  X,
+  Bookmark,
+  Flag
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -549,6 +551,25 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
             >
               <EyeOff size={15} />
             </button>
+            <button
+              className="icon-btn"
+              title="Report post"
+              onClick={async () => {
+                const reason = window.prompt('Why are you reporting this post?', 'Spam or inappropriate content');
+                if (!reason) return;
+                try {
+                  await apiRequest(`/api/posts/${post.id}/report`, {
+                    method: 'POST',
+                    body: JSON.stringify({ reason })
+                  });
+                  alert('Report submitted. Thank you!');
+                } catch (err) {
+                  alert(err.message || 'Failed to report');
+                }
+              }}
+            >
+              <Flag size={15} />
+            </button>
           </div>
         )}
       </div>
@@ -945,6 +966,21 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
         <button type="button" className="action-btn" onClick={openShareModal}>
           <Share2 size={17} />
           <span>Share</span>
+        </button>
+
+        <button
+          type="button"
+          className={`action-btn ${post.isSaved ? 'reacted' : ''}`}
+          title={post.isSaved ? 'Remove from Saved' : 'Save post'}
+          onClick={async () => {
+            try {
+              const d = await apiRequest(`/api/posts/${post.id}/save`, { method: 'POST' });
+              setPost((prev) => ({ ...prev, isSaved: !!d.saved }));
+            } catch {}
+          }}
+        >
+          <Bookmark size={17} fill={post.isSaved ? 'currentColor' : 'none'} />
+          <span>{post.isSaved ? 'Saved' : 'Save'}</span>
         </button>
       </div>
 

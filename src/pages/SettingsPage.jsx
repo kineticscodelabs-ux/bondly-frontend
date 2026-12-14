@@ -109,6 +109,7 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   const [menuQuery, setMenuQuery] = useState('');
   const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('bondly_admin_secret') || '');
   const [adminStats, setAdminStats] = useState(null);
+  const [adminReports, setAdminReports] = useState([]);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminErr, setAdminErr] = useState('');
   const [exportingData, setExportingData] = useState(false);
@@ -158,6 +159,10 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
         headers: { 'x-admin-key': key }
       });
       setAdminStats(data);
+      const rep = await apiRequest('/api/auth/messaging/admin/reports', {
+        headers: { 'x-admin-key': key }
+      }).catch(() => ({ reports: [] }));
+      setAdminReports(rep.reports || []);
     } catch (err) {
       setAdminStats(null);
       setAdminErr(err.message || 'Invalid admin secret');
@@ -1227,6 +1232,65 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
                   >
                     <Trash2 size={14} /> Wipe All DB Data
                   </button>
+                </div>
+
+                <div className="card" style={{ padding: 12 }}>
+                  <strong style={{ display: 'block', marginBottom: 8 }}>
+                    Moderation Queue ({adminReports.filter((r) => r.status === 'open').length} open)
+                  </strong>
+                  {adminReports.length === 0 ? (
+                    <p className="muted" style={{ fontSize: 13 }}>No reports submitted yet.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                      {adminReports.map((rep) => (
+                        <div key={rep.id} style={{ borderTop: '1px solid var(--border)', paddingTop: 8, fontSize: 13 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span>
+                              <strong>@{rep.reporter_username || 'user'}</strong> reported{' '}
+                              <strong>@{rep.post_author_username || 'post'}</strong>
+                            </span>
+                            <span className="muted">{rep.status}</span>
+                          </div>
+                          <div className="muted" style={{ marginBottom: 6 }}>
+                            Reason: {rep.reason} {rep.post_content ? `· "${rep.post_content.slice(0, 80)}"` : ''}
+                          </div>
+                          {rep.status === 'open' && (
+                            <div style={{ display: 'flex', gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn-secondary btn-sm"
+                                onClick={async () => {
+                                  await apiRequest(`/api/auth/messaging/admin/reports/${rep.id}/resolve`, {
+                                    method: 'POST',
+                                    headers: { 'x-admin-key': adminSecret.trim() },
+                                    body: JSON.stringify({ action: 'dismiss' })
+                                  });
+                                  loadAdminStats();
+                                }}
+                              >
+                                Dismiss
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary btn-sm"
+                                style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                                onClick={async () => {
+                                  await apiRequest(`/api/auth/messaging/admin/reports/${rep.id}/resolve`, {
+                                    method: 'POST',
+                                    headers: { 'x-admin-key': adminSecret.trim() },
+                                    body: JSON.stringify({ action: 'delete_post' })
+                                  });
+                                  loadAdminStats();
+                                }}
+                              >
+                                Delete Post
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

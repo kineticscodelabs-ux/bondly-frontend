@@ -47,6 +47,12 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
     if (open && initialTab) {
       setTab(initialTab);
     }
+    if (open) {
+      try {
+        const draft = localStorage.getItem('bondly_post_draft');
+        if (draft && !content) setContent(draft);
+      } catch {}
+    }
   }, [open, initialTab]);
   const [content, setContent] = useState('');
   const [files, setFiles] = useState([]);
@@ -97,7 +103,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
       .then((d) => {
         if (active && d?.embedUrl) setStudioResolvedEmbed(d);
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => { active = false; };
   }, [studioDetectedEmbed?.originalUrl]);
 
@@ -176,7 +182,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
         body: JSON.stringify({ topic: content, kind: tab === 'story' ? 'post' : tab })
       });
       if (d.caption) setContent(d.caption);
-    } catch {} finally {
+    } catch { } finally {
       setAiBusy(false);
     }
   };
@@ -309,11 +315,18 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
                 tab === 'fragment'
                   ? 'Write a quick thought or quote...'
                   : tab === 'story'
-                  ? 'Story text or caption...'
-                  : 'Write a caption...'
+                    ? 'Story text or caption...'
+                    : 'Write a caption...'
               }
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setContent(val);
+                try {
+                  if (val) localStorage.setItem('bondly_post_draft', val);
+                  else localStorage.removeItem('bondly_post_draft');
+                } catch {}
+              }}
             />
             <div className="create-post-right-btns">
               {tab === 'post' && (
