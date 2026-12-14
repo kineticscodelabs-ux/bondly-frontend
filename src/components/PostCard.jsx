@@ -28,7 +28,8 @@ import {
   ChevronRight,
   X,
   Bookmark,
-  Flag
+  Flag,
+  Archive
 } from 'lucide-react';
 
 const REACTIONS = [
@@ -533,6 +534,24 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               }}
             >
               <Edit3 size={16} />
+            </button>
+            <button
+              className="icon-btn"
+              title={post.is_archived ? 'Unarchive (Restore)' : 'Archive (Hide from profile)'}
+              onClick={async () => {
+                try {
+                  const d = await apiRequest(`/api/posts/${post.id}/archive`, { method: 'POST' });
+                  if (d.archived) {
+                    onDeleted?.(post.id);
+                  } else {
+                    onUpdated?.(d.post);
+                  }
+                } catch (err) {
+                  alert(err.message || 'Failed to update archive');
+                }
+              }}
+            >
+              <Archive size={16} />
             </button>
             <button
               className="icon-btn danger-icon"

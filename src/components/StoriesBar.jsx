@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { apiRequest, formatTimeAgo, mediaUrl } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Image, Type, Music, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { Plus, X, ChevronLeft, ChevronRight, Send, Trash2, Archive, Image, Type, Music, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 
 const GRADIENTS = [
   'linear-gradient(135deg, #6366f1, #ec4899)',
@@ -216,6 +216,18 @@ export default function StoriesBar({ onOpenProfile }) {
     }
   };
 
+  const handleArchiveStory = async () => {
+    if (!currentStory) return;
+    try {
+      await apiRequest(`/api/stories/${currentStory.id}/archive`, { method: 'POST' });
+      setActiveGroupIdx(null);
+      setActiveStoryIdx(0);
+      loadStories();
+    } catch (err) {
+      alert(err.message);
+    }
+  };
+
   const handleDeleteStory = async () => {
     if (!currentStory) return;
     try {
@@ -410,9 +422,14 @@ export default function StoriesBar({ onOpenProfile }) {
                   {storyMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
                 </button>
                 {currentStory.user_id === user?.id && (
-                  <button className="icon-btn-dark" onClick={handleDeleteStory} title="Delete Story">
-                    <Trash2 size={18} />
-                  </button>
+                  <>
+                    <button className="icon-btn-dark" onClick={handleArchiveStory} title="Archive Story">
+                      <Archive size={18} />
+                    </button>
+                    <button className="icon-btn-dark" onClick={handleDeleteStory} title="Delete Story">
+                      <Trash2 size={18} />
+                    </button>
+                  </>
                 )}
                 <button className="icon-btn-dark" onClick={() => setActiveGroupIdx(null)}>
                   <X size={20} />

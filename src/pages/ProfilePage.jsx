@@ -14,6 +14,9 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
   const [savedPosts, setSavedPosts] = useState([]);
+  const [archivedPosts, setArchivedPosts] = useState([]);
+  const [archivedStories, setArchivedStories] = useState([]);
+  const [archiveFilter, setArchiveFilter] = useState('all');
   const [tab, setTab] = useState('posts');
   const [loading, setLoading] = useState(true);
 
@@ -22,6 +25,15 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
       apiRequest('/api/posts/saved')
         .then((d) => setSavedPosts(d.posts || []))
         .catch(() => {});
+    }
+    if (tab === 'archive' && isOwnProfile) {
+      Promise.all([
+        apiRequest('/api/posts/archived').catch(() => ({ posts: [] })),
+        apiRequest('/api/stories/archived').catch(() => ({ stories: [] }))
+      ]).then(([pData, sData]) => {
+        setArchivedPosts(pData.posts || []);
+        setArchivedStories(sData.stories || []);
+      });
     }
   }, [tab, isOwnProfile]);
 
@@ -352,9 +364,14 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
             Media ({mediaPosts.length})
           </button>
           {isOwnProfile && (
-            <button className={tab === 'saved' ? 'active' : ''} onClick={() => setTab('saved')}>
-              Saved
-            </button>
+            <>
+              <button className={tab === 'saved' ? 'active' : ''} onClick={() => setTab('saved')}>
+                Saved
+              </button>
+              <button className={tab === 'archive' ? 'active' : ''} onClick={() => setTab('archive')}>
+                Archive
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -396,7 +413,98 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
         />
       )}
 
-      {tab !== 'media' ? (
+      {tab === 'archive' ? (
+        <div className="card" style={{ padding: 16 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'posts', label: 'Posts' },
+              { id: 'media', label: 'Photos & Videos' },
+              { id: 'vibes', label: 'Vibes' },
+              { id: 'fragments', label: 'Fragments' },
+              { id: 'stories', label: `Stories (${archivedStories.length})` }
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                className={`filter-tab ${archiveFilter === f.id ? 'active' : ''}`}
+                onClick={() => setArchiveFilter(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          {(archiveFilter === 'all' || archiveFilter === 'stories') && archivedStories.length > 0 && (
+            <div style={{ marginBottom: 16 }}>
+              <h4 style={{ marginBottom: 8 }}>Archived & Past Stories</h4>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
+                {archivedStories.map((st) => (
+                  <div key={st.id} className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {st.media_url ? (
+                      st.media_type === 'video' ? (
+                        <video src={mediaUrl(st.media_url)} controls style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                      ) : (
+                        <img src={mediaUrl(st.media_url)} alt="Story" style={{ width: '100%', height: 150, objectFit: 'cover', borderRadius: 8 }} />
+                      )
+                    ) : (
+                      <div style={{ height: 150, borderRadius: 8, padding: 10, background: st.bg_color || 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 13 }}>
+                        {st.text_content || 'Story'}
+                      </div>
+                    )}
+                    <div style={{ fontSize: 11 }} className="muted">
+                      {new Date(st.created_at).toLocaleDateString()}
+                    </div>
+                    {st.is_archived ? (
+                      <button
+                        type="button"
+                        className="btn-secondary btn-sm"
+                        onClick={async () => {
+                          await apiRequest(`/api/stories/${st.id}/archive`, { method: 'POST' });
+                          setArchivedStories((prev) => prev.map((x) => (x.id === st.id ? { ...x, is_archived: 0 } : x)));
+                        }}
+                      >
+                        Unarchive
+                      </button>
+                    ) : (
+                      <span className="muted" style={{ fontSize: 11 }}>Expired (24h+)</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {archiveFilter !== 'stories' && (() => {
+            const list = archivedPosts.filter((p) => {
+              if (archiveFilter === 'posts') return (p.category || 'post') === 'post';
+              if (archiveFilter === 'vibes') return p.category === 'vibe';
+              if (archiveFilter === 'fragments') return p.category === 'fragment';
+              if (archiveFilter === 'media') return !!p.media_url || (Array.isArray(p.media_urls) && p.media_urls.length > 0);
+              return true;
+            });
+            if (list.length === 0) {
+              return archiveFilter === 'all' && archivedStories.length > 0 ? null : (
+                <div className="empty-state">No archived items in this category yet.</div>
+              );
+            }
+            return list.map((p) => (
+              <PostCard
+                key={p.id}
+                post={p}
+                onUpdated={(u) => {
+                  if (!u.is_archived) {
+                    setArchivedPosts((prev) => prev.filter((x) => x.id !== u.id));
+                    setPosts((prev) => [u, ...prev]);
+                  }
+                }}
+                onDeleted={(id) => setArchivedPosts((prev) => prev.filter((x) => x.id !== id))}
+                onOpenProfile={onOpenProfile}
+              />
+            ));
+          })()}
+        </div>
+      ) : tab !== 'media' ? (
         displayedList.length === 0 ? (
           <div className="card empty-state">No {tab} yet.</div>
         ) : (
