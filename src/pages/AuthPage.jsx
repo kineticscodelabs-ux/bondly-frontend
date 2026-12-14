@@ -105,6 +105,7 @@ export default function AuthPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [twoFaUserId, setTwoFaUserId] = useState('');
+  const [trustDevice, setTrustDevice] = useState(true);
 
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -175,8 +176,9 @@ export default function AuthPage() {
           method: 'POST',
           body: JSON.stringify({ userId: selectedRecoveryUserId, channel: activeChannel })
         });
+        if (data.channel) setChannel(data.channel);
         setOtpSent(true);
-        setInfo(data.message || `Recovery OTP sent via ${activeChannel}!`);
+        setInfo(data.message || `Recovery OTP sent via ${data.channel || activeChannel}!`);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -217,8 +219,15 @@ export default function AuthPage() {
       if (mode === '2fa') {
         const data = await apiRequest('/api/auth/messaging/2fa/verify', {
           method: 'POST',
-          body: JSON.stringify({ userId: twoFaUserId, code: otpCode })
+          body: JSON.stringify({ userId: twoFaUserId, code: otpCode, trustDevice })
         });
+        if (data.trustedDeviceToken) {
+          try {
+            const existing = JSON.parse(localStorage.getItem('bondly_trusted_devices') || '[]');
+            const next = [data.trustedDeviceToken, ...(Array.isArray(existing) ? existing : [])].slice(0, 10);
+            localStorage.setItem('bondly_trusted_devices', JSON.stringify(next));
+          } catch {}
+        }
         completeSession(data);
         return;
       }
@@ -489,6 +498,14 @@ export default function AuthPage() {
                       required
                     />
                   </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', marginBottom: '10px', cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={trustDevice}
+                      onChange={(e) => setTrustDevice(e.target.checked)}
+                    />
+                    <span>Trust this device for 30 days (skip 2FA next time)</span>
+                  </label>
                   <button type="submit" className="btn-primary btn-full" disabled={submitting}>
                     {submitting ? 'Verifying...' : 'Verify & Sign In'}
                   </button>

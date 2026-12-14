@@ -56,9 +56,14 @@ export function AuthProvider({ children }) {
   };
 
   const login = async (identifier, password) => {
+    let trustedDeviceTokens = [];
+    try {
+      const saved = JSON.parse(localStorage.getItem('bondly_trusted_devices') || '[]');
+      if (Array.isArray(saved)) trustedDeviceTokens = saved;
+    } catch {}
     const data = await apiRequest('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier, password })
+      body: JSON.stringify({ identifier, password, trustedDeviceTokens })
     });
     if (data.requires2FA) {
       return data;

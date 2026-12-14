@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { apiRequest } from './api';
 import { notifyMlProfile, trackEvent } from './utils/telemetry';
-import { playNotificationSound, playMessageSound } from './utils/soundEffects';
+import { playNotificationSound, playMessageSound, unlockAllAudio } from './utils/soundEffects';
 import { registerPushNotifications } from './utils/pushNotifications';
 import AuthPage from './pages/AuthPage';
 import FeedPage from './pages/FeedPage';
@@ -57,6 +57,16 @@ function MainApp() {
       Notification.permission === 'default' &&
       !localStorage.getItem('bondly_push_dismissed')
   );
+
+  useEffect(() => {
+    const onFirstGesture = () => unlockAllAudio();
+    document.addEventListener('pointerdown', onFirstGesture, { once: true });
+    document.addEventListener('keydown', onFirstGesture, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', onFirstGesture);
+      document.removeEventListener('keydown', onFirstGesture);
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -133,6 +143,16 @@ function MainApp() {
       })
       .catch(console.error);
   };
+
+  useEffect(() => {
+    const onFirstGesture = () => unlockAllAudio();
+    document.addEventListener('pointerdown', onFirstGesture, { once: true });
+    document.addEventListener('keydown', onFirstGesture, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', onFirstGesture);
+      document.removeEventListener('keydown', onFirstGesture);
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;

@@ -45,6 +45,7 @@ export default function CallOverlay({ callState, setCallState }) {
   const [floatingReactions, setFloatingReactions] = useState([]);
   const [seconds, setSeconds] = useState(0);
   const [mediaWarning, setMediaWarning] = useState('');
+  const [audioBlocked, setAudioBlocked] = useState(false);
 
   const iceConfigRef = useRef(DEFAULT_ICE);
   const iceLoadedRef = useRef(false);
@@ -131,15 +132,25 @@ export default function CallOverlay({ callState, setCallState }) {
   const attachRemoteMedia = () => {
     const rs = remoteStreamRef.current;
     if (!rs) return;
+    const isConnectedVideo = callState?.callType === 'video' && callState?.status === 'connected';
     if (remoteAudioRef.current) {
       const audioTracks = rs.getAudioTracks();
       remoteAudioRef.current.srcObject = audioTracks.length > 0 ? new MediaStream(audioTracks) : rs;
-      remoteAudioRef.current.muted = !speakerOn;
-      remoteAudioRef.current.play?.().catch(() => {});
+      remoteAudioRef.current.muted = isConnectedVideo || !speakerOn;
+      if (!isConnectedVideo && speakerOn) {
+        remoteAudioRef.current
+          .play?.()
+          .then(() => setAudioBlocked(false))
+          .catch(() => setAudioBlocked(true));
+      }
     }
     if (remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = rs;
-      remoteVideoRef.current.play?.().catch(() => {});
+      remoteVideoRef.current.muted = !speakerOn;
+      remoteVideoRef.current
+        .play?.()
+        .then(() => setAudioBlocked(false))
+        .catch(() => setAudioBlocked(true));
     }
   };
 
@@ -450,25 +461,38 @@ export default function CallOverlay({ callState, setCallState }) {
     if (!pcRef.current) return;
     const nextFacing = facingMode === 'user' ? 'environment' : 'user';
     setFacingMode(nextFacing);
+    setMediaWarning('');
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: nextFacing, width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
+      // Stop existing camera track FIRST so mobile hardware releases the sensor
+      localStreamRef.current?.getVideoTracks().forEach((t) => {
+        t.stop();
+        localStreamRef.current.removeTrack(t);
       });
+
+      let newStream = null;
+      try {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacing }, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+      } catch {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: nextFacing, width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+      }
+
       const newTrack = newStream.getVideoTracks()[0];
       const sender = pcRef.current.getSenders().find((s) => s.track?.kind === 'video');
       if (sender && newTrack) {
         await sender.replaceTrack(newTrack);
       }
-      localStreamRef.current?.getVideoTracks().forEach((t) => {
-        t.stop();
-        localStreamRef.current.removeTrack(t);
-      });
       if (newTrack && localStreamRef.current) {
         localStreamRef.current.addTrack(newTrack);
       }
       if (localVideoRef.current && localStreamRef.current) {
         localVideoRef.current.srcObject = localStreamRef.current;
+        localVideoRef.current.play?.().catch(() => {});
       }
     } catch {
       setMediaWarning('Unable to switch camera on this device.');
@@ -537,8 +561,18 @@ export default function CallOverlay({ callState, setCallState }) {
 
   return (
     <div className="call-overlay">
-      <div className="call-card">
+      <div className="call-card" onClick={() => { if (audioBlocked) attachRemoteMedia(); }}>
         <audio ref={remoteAudioRef} autoPlay playsInline />
+        {audioBlocked && (
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            style={{ marginBottom: '8px', alignSelf: 'center' }}
+            onClick={(e) => { e.stopPropagation(); attachRemoteMedia(); }}
+          >
+            🔊 Tap to Enable Voice / Audio
+          </button>
+        )}
 
         {(handRaised || peerHandRaised) && (
           <div className="call-hand-banner">
@@ -556,7 +590,7 @@ export default function CallOverlay({ callState, setCallState }) {
 
         {callState.callType === 'video' && callState.status === 'connected' ? (
           <div className="video-stage">
-            <video ref={remoteVideoRef} autoPlay playsInline muted className="remote-video" />
+            <video ref={remoteVideoRef} autoPlay playsInline muted={!speakerOn} className="remote-video" />
             <video
               ref={localVideoRef}
               autoPlay
