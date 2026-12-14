@@ -418,6 +418,54 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
     );
   }
 
+  const openMentionedProfile = async (handle) => {
+    try {
+      const d = await apiRequest(`/api/users/handle/${encodeURIComponent(handle)}`);
+      if (d.user?.id) onOpenProfile?.(d.user.id);
+    } catch {}
+  };
+
+  const renderRichText = (txt) => {
+    if (!txt) return null;
+    const parts = String(txt).split(/(@[a-zA-Z0-9._]{2,30}|#[a-zA-Z0-9_]{2,40})/g);
+    return parts.map((part, idx) => {
+      if (part.startsWith('@') && part.length > 1) {
+        const handle = part.slice(1);
+        return (
+          <button
+            key={idx}
+            type="button"
+            className="btn-link-inline"
+            style={{ color: 'var(--accent)', fontWeight: 600 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              openMentionedProfile(handle);
+            }}
+          >
+            {part}
+          </button>
+        );
+      }
+      if (part.startsWith('#') && part.length > 1) {
+        return (
+          <button
+            key={idx}
+            type="button"
+            className="btn-link-inline"
+            style={{ color: 'var(--accent)', fontWeight: 600 }}
+            onClick={(e) => {
+              e.stopPropagation();
+              window.dispatchEvent(new CustomEvent('bondly:search-tag', { detail: { tag: part } }));
+            }}
+          >
+            {part}
+          </button>
+        );
+      }
+      return <React.Fragment key={idx}>{part}</React.Fragment>;
+    });
+  };
+
   return (
     <article ref={cardRef} className="card post-card">
       <div className="post-header">
@@ -557,7 +605,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
           <p className="post-content">
             {post.content.length > 180 && !captionExpanded ? (
               <>
-                {post.content.slice(0, 180)}...{' '}
+                {renderRichText(post.content.slice(0, 180))}...{' '}
                 <button
                   type="button"
                   className="btn-link-inline"
@@ -575,7 +623,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
                 </button>
               </>
             ) : (
-              post.content
+              renderRichText(post.content)
             )}
           </p>
         )

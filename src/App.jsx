@@ -69,6 +69,17 @@ function MainApp() {
   });
 
   useEffect(() => {
+    const onTagSearch = (e) => {
+      const tag = e.detail?.tag || '';
+      if (!tag) return;
+      setSearchQuery(tag);
+      setPage('explore');
+    };
+    window.addEventListener('bondly:search-tag', onTagSearch);
+    return () => window.removeEventListener('bondly:search-tag', onTagSearch);
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem(
         'bondly_resume_state',

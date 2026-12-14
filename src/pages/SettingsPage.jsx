@@ -29,7 +29,10 @@ import {
   BadgeCheck,
   Ticket,
   Copy,
-  Brain
+  Brain,
+  Database,
+  RefreshCw,
+  Trash2
 } from 'lucide-react';
 
 const MENU_GROUPS = [
@@ -69,6 +72,12 @@ const MENU_GROUPS = [
       { id: 'algorithm-dna', label: 'My Algorithm DNA & Mood', icon: Brain },
       { id: 'appearance', label: 'Language & appearance', icon: Globe }
     ]
+  },
+  {
+    heading: 'Owner & Admin',
+    items: [
+      { id: 'admin-dashboard', label: 'Admin Dashboard', icon: Database }
+    ]
   }
 ];
 
@@ -96,6 +105,51 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   const { user, setUser, socket } = useAuth();
   const [section, setSection] = useState('edit-profile');
   const [menuQuery, setMenuQuery] = useState('');
+  const [adminSecret, setAdminSecret] = useState(() => sessionStorage.getItem('bondly_admin_secret') || '');
+  const [adminStats, setAdminStats] = useState(null);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminErr, setAdminErr] = useState('');
+
+  const loadAdminStats = async (secretOverride) => {
+    const key = (secretOverride ?? adminSecret).trim();
+    if (!key) {
+      setAdminErr('Enter ADMIN_SECRET to unlock dashboard.');
+      return;
+    }
+    setAdminLoading(true);
+    setAdminErr('');
+    try {
+      sessionStorage.setItem('bondly_admin_secret', key);
+      const data = await apiRequest('/api/auth/messaging/admin/stats', {
+        headers: { 'x-admin-key': key }
+      });
+      setAdminStats(data);
+    } catch (err) {
+      setAdminStats(null);
+      setAdminErr(err.message || 'Invalid admin secret');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
+  const handleWipeDb = async () => {
+    const key = adminSecret.trim();
+    if (!key) return;
+    if (!window.confirm('Are you sure? This will delete ALL users, posts, stories, and messages permanently!')) return;
+    setAdminLoading(true);
+    try {
+      await apiRequest('/api/auth/messaging/admin/wipe-all', {
+        method: 'POST',
+        headers: { 'x-admin-key': key }
+      });
+      showToast('Database wiped clean');
+      await loadAdminStats(key);
+    } catch (err) {
+      setAdminErr(err.message || 'Failed to wipe database');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
   const [settings, setSettings] = useState(null);
   const [relations, setRelations] = useState({ closeFriends: [], blocked: [], restricted: [] });
   const [mlProfile, setMlProfile] = useState(null);
@@ -1022,6 +1076,99 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
               </>
             ) : (
               <p className="muted">Loading your Algorithm DNA...</p>
+            )}
+          </div>
+        )}
+
+        {section === 'admin-dashboard' && (
+          <div className="settings-panel-body">
+            <h3>Owner Admin Dashboard</h3>
+            <p className="muted">
+              Enter your backend <code>ADMIN_SECRET</code> to inspect live platform stats, WhatsApp gateway health, and recent signups.
+            </p>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+              <input
+                type="password"
+                placeholder="Enter ADMIN_SECRET..."
+                value={adminSecret}
+                onChange={(e) => setAdminSecret(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button
+                type="button"
+                className="btn-primary btn-sm"
+                disabled={adminLoading}
+                onClick={() => loadAdminStats()}
+              >
+                <RefreshCw size={14} /> {adminLoading ? 'Loading...' : 'Load Stats'}
+              </button>
+            </div>
+
+            {adminErr && <p style={{ color: '#ef4444', marginBottom: 12 }}>{adminErr}</p>}
+
+            {adminStats && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
+                  <div className="card" style={{ padding: 12, textAlign: 'center' }}>
+                    <strong>{adminStats.usersCount}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>Users</div>
+                  </div>
+                  <div className="card" style={{ padding: 12, textAlign: 'center' }}>
+                    <strong>{adminStats.postsCount}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>Posts</div>
+                  </div>
+                  <div className="card" style={{ padding: 12, textAlign: 'center' }}>
+                    <strong>{adminStats.storiesCount}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>Stories</div>
+                  </div>
+                  <div className="card" style={{ padding: 12, textAlign: 'center' }}>
+                    <strong>{adminStats.messagesCount}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>Messages</div>
+                  </div>
+                  <div className="card" style={{ padding: 12, textAlign: 'center' }}>
+                    <strong>{adminStats.notificationsCount}</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>Notifications</div>
+                  </div>
+                </div>
+
+                {adminStats.whatsapp && (
+                  <div className="card" style={{ padding: 12 }}>
+                    <strong>WhatsApp Gateway: </strong>
+                    <span style={{ color: adminStats.whatsapp.connected ? '#22c55e' : '#ef4444', fontWeight: 600 }}>
+                      {adminStats.whatsapp.connected ? 'CONNECTED' : (adminStats.whatsapp.status || 'DISCONNECTED')}
+                    </span>
+                    {adminStats.whatsapp.lastError && (
+                      <p className="muted" style={{ fontSize: 12, marginTop: 4 }}>{adminStats.whatsapp.lastError}</p>
+                    )}
+                  </div>
+                )}
+
+                {Array.isArray(adminStats.recentUsers) && adminStats.recentUsers.length > 0 && (
+                  <div className="card" style={{ padding: 12 }}>
+                    <strong style={{ display: 'block', marginBottom: 8 }}>Recent Signups</strong>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {adminStats.recentUsers.map((u) => (
+                        <div key={u.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                          <span>{u.name} (@{u.username})</span>
+                          <span className="muted">{u.phone || 'no phone'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    style={{ color: '#ef4444', borderColor: '#ef4444' }}
+                    disabled={adminLoading}
+                    onClick={handleWipeDb}
+                  >
+                    <Trash2 size={14} /> Wipe All DB Data
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}

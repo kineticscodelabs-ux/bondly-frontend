@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest, mediaUrl } from '../api';
 import { trackEvent } from '../utils/telemetry';
 import { useAuth } from '../context/AuthContext';
-import { Users, Plus, Send, BarChart2, X } from 'lucide-react';
+import { Users, Plus, Send, BarChart2, X, Paperclip, FileText } from 'lucide-react';
 
 export default function GroupsPage() {
   const { user, socket } = useAuth();
@@ -10,6 +10,8 @@ export default function GroupsPage() {
   const [activeGroup, setActiveGroup] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
+  const [mediaFile, setMediaFile] = useState(null);
+  const [sending, setSending] = useState(false);
 
   // Create group modal
   const [showCreate, setShowCreate] = useState(false);
@@ -82,16 +84,31 @@ export default function GroupsPage() {
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!text.trim() || !activeGroup) return;
+    if ((!text.trim() && !mediaFile) || !activeGroup || sending) return;
+    setSending(true);
     try {
-      const d = await apiRequest(`/api/groups/${activeGroup.id}/messages`, {
-        method: 'POST',
-        body: JSON.stringify({ content: text })
-      });
+      let d;
+      if (mediaFile) {
+        const fd = new FormData();
+        fd.append('content', text.trim());
+        fd.append('media', mediaFile);
+        d = await apiRequest(`/api/groups/${activeGroup.id}/messages`, {
+          method: 'POST',
+          body: fd
+        });
+      } else {
+        d = await apiRequest(`/api/groups/${activeGroup.id}/messages`, {
+          method: 'POST',
+          body: JSON.stringify({ content: text })
+        });
+      }
       setMessages((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
       setText('');
+      setMediaFile(null);
     } catch (err) {
       alert(err.message);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -215,7 +232,28 @@ export default function GroupsPage() {
                           })}
                         </div>
                       ) : (
-                        <p>{m.content}</p>
+                        <>
+                          {m.media_url && (
+                            <div className="chat-media-wrap" style={{ marginBottom: m.content ? 6 : 0 }}>
+                              {m.media_type === 'image' ? (
+                                <img src={mediaUrl(m.media_url)} alt={m.file_name || 'Attachment'} style={{ maxWidth: 240, borderRadius: 8, display: 'block' }} />
+                              ) : m.media_type === 'video' ? (
+                                <video src={mediaUrl(m.media_url)} controls style={{ maxWidth: 240, borderRadius: 8, display: 'block' }} />
+                              ) : (
+                                <a
+                                  href={mediaUrl(m.media_url)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'inherit', textDecoration: 'underline' }}
+                                >
+                                  <FileText size={15} />
+                                  <span>{m.file_name || 'Download file'}</span>
+                                </a>
+                              )}
+                            </div>
+                          )}
+                          {m.content && <p>{m.content}</p>}
+                        </>
                       )}
                     </div>
                   </div>
@@ -224,13 +262,32 @@ export default function GroupsPage() {
             })}
           </div>
 
+          {mediaFile && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 12px', fontSize: 13 }}>
+              <FileText size={14} />
+              <span>{mediaFile.name}</span>
+              <button type="button" className="icon-btn" onClick={() => setMediaFile(null)} title="Remove file">
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
           <form className="chat-input-bar" onSubmit={handleSend}>
+            <label className="icon-btn" title="Attach any file" style={{ cursor: 'pointer', flexShrink: 0 }}>
+              <Paperclip size={16} />
+              <input
+                type="file"
+                accept="*/*"
+                hidden
+                onChange={(e) => setMediaFile(e.target.files?.[0] || null)}
+              />
+            </label>
             <input
               placeholder={`Message ${activeGroup.name}...`}
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-            <button type="submit" className="icon-btn-primary">
+            <button type="submit" className="icon-btn-primary" disabled={sending}>
               <Send size={16} />
             </button>
           </form>
