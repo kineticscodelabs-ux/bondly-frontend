@@ -459,7 +459,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                       </div>
                     )}
                     <div style={{ fontSize: 11 }} className="muted">
-                      {new Date(st.created_at).toLocaleDateString()} · Tap to view
+                      {new Date(st.created_at).toLocaleDateString()} · ❤️ {st.reactions?.length || 0} · 💬 {st.replies?.length || 0}
                     </div>
                     {st.is_archived ? (
                       <button
@@ -825,6 +825,68 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                       Unarchive Story
                     </button>
                   ) : null}
+                </div>
+
+                {previewItem.item.sticker_poll_q && (
+                  <div className="card" style={{ padding: 10 }}>
+                    <strong style={{ fontSize: 13 }}>📊 {previewItem.item.sticker_poll_q}</strong>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 6 }}>
+                      {(previewItem.item.sticker_poll_opts || []).map((opt, idx) => {
+                        const votesObj = previewItem.item.sticker_poll_votes || {};
+                        const total = Object.keys(votesObj).length;
+                        const count = Object.values(votesObj).filter((v) => v === idx).length;
+                        const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+                        return (
+                          <div key={opt} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                            <span>{opt}</span>
+                            <span className="muted">{pct}% ({count})</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="card" style={{ padding: 10 }}>
+                  <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>
+                    Reactions ({previewItem.item.reactions?.length || 0})
+                  </strong>
+                  {!previewItem.item.reactions?.length ? (
+                    <p className="muted" style={{ fontSize: 12 }}>No reactions on this story.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
+                      {previewItem.item.reactions.map((r) => (
+                        <div key={r.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <img src={mediaUrl(r.avatar)} alt={r.name} className="avatar-xs" />
+                            <span>{r.name}</span>
+                          </div>
+                          <span>{r.type}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="card" style={{ padding: 10 }}>
+                  <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>
+                    Replies & Comments ({previewItem.item.replies?.length || 0})
+                  </strong>
+                  {!previewItem.item.replies?.length ? (
+                    <p className="muted" style={{ fontSize: 12 }}>No replies on this story.</p>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 160, overflowY: 'auto' }}>
+                      {previewItem.item.replies.map((rep) => (
+                        <div key={rep.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 13 }}>
+                          <img src={mediaUrl(rep.avatar)} alt={rep.name} className="avatar-xs" />
+                          <div>
+                            <strong>{rep.name}</strong>
+                            <div style={{ fontSize: 12 }}>{rep.text}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (
