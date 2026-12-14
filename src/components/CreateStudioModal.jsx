@@ -84,6 +84,22 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
   // Music Picker (30s clip)
   const [showMusicPicker, setShowMusicPicker] = useState(false);
   const [selectedMusic, setSelectedMusic] = useState(null);
+  const [studioResolvedEmbed, setStudioResolvedEmbed] = useState(null);
+
+  const studioDetectedEmbed = extractSocialEmbed(content);
+  useEffect(() => {
+    if (!studioDetectedEmbed?.needsResolve || !studioDetectedEmbed.originalUrl) {
+      setStudioResolvedEmbed(null);
+      return;
+    }
+    let active = true;
+    apiRequest(`/api/phase3/resolve-embed?url=${encodeURIComponent(studioDetectedEmbed.originalUrl)}`)
+      .then((d) => {
+        if (active && d?.embedUrl) setStudioResolvedEmbed(d);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [studioDetectedEmbed?.originalUrl]);
 
   // Story drag & resize layout (x%, y%, textSize, stickerScale)
   const [storyLayout, setStoryLayout] = useState({
@@ -686,7 +702,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
                 )}
                 <p className="studio-post-live-text">{content || 'Your caption preview...'}</p>
                 {(() => {
-                  const detectedEmbed = extractSocialEmbed(content);
+                  const detectedEmbed = studioResolvedEmbed || (studioDetectedEmbed?.embedUrl ? studioDetectedEmbed : null);
                   if (!detectedEmbed || previews.length > 0) return null;
                   return (
                     <div className="post-embed-card" style={{ margin: '8px 0 0' }}>

@@ -16,6 +16,18 @@ export function extractSocialEmbed(text) {
     };
   }
 
+  // Match opaque Instagram /share/<code> short links (resolved via backend redirect lookup)
+  const igShareMatch = text.match(/https?:\/\/(?:www\.|m\.)?instagram\.com\/share\/([A-Za-z0-9_-]+)/i);
+  if (igShareMatch) {
+    return {
+      provider: 'instagram',
+      label: 'Instagram Share',
+      originalUrl: igShareMatch[0],
+      embedUrl: null,
+      needsResolve: true
+    };
+  }
+
   // Match YouTube Watch, Shorts, Live, and youtu.be URLs
   const ytMatch = text.match(
     /https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i

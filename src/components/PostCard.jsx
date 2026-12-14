@@ -64,9 +64,26 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
   const [storyShared, setStoryShared] = useState(false);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [slideIdx, setSlideIdx] = useState(0);
+  const [resolvedEmbed, setResolvedEmbed] = useState(null);
   const touchStartXRef = useRef(null);
   const longPressTimerRef = useRef(null);
   const musicAudioRef = useRef(null);
+
+  const detectedEmbed = extractSocialEmbed(post.content);
+
+  useEffect(() => {
+    if (!detectedEmbed?.needsResolve || !detectedEmbed.originalUrl) {
+      setResolvedEmbed(null);
+      return;
+    }
+    let active = true;
+    apiRequest(`/api/phase3/resolve-embed?url=${encodeURIComponent(detectedEmbed.originalUrl)}`)
+      .then((d) => {
+        if (active && d?.embedUrl) setResolvedEmbed(d);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [detectedEmbed?.originalUrl]);
 
   useEffect(() => {
     return () => {
@@ -565,7 +582,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       )}
 
       {(() => {
-        const embed = extractSocialEmbed(post.content);
+        const embed = resolvedEmbed || (detectedEmbed?.embedUrl ? detectedEmbed : null);
         if (!embed || post.media_url || (post.media_urls && post.media_urls.length > 0)) return null;
         return (
           <div className="post-embed-card">
@@ -578,7 +595,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               loading="lazy"
             />
             <a
-              href={embed.originalUrl}
+              href={embed.resolvedUrl || embed.originalUrl || detectedEmbed?.originalUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="post-embed-link"
@@ -676,7 +693,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
       )}
 
       {(() => {
-        const embed = extractSocialEmbed(post.content);
+        const embed = resolvedEmbed || (detectedEmbed?.embedUrl ? detectedEmbed : null);
         if (!embed || post.media_url || (post.media_urls && post.media_urls.length > 0)) return null;
         return (
           <div className="post-embed-card">
@@ -689,7 +706,7 @@ export default function PostCard({ post: initialPost, onUpdated, onDeleted, onOp
               loading="lazy"
             />
             <a
-              href={embed.originalUrl}
+              href={embed.resolvedUrl || embed.originalUrl || detectedEmbed?.originalUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="post-embed-link"
