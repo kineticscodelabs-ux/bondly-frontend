@@ -32,14 +32,16 @@ import {
   Brain,
   Database,
   RefreshCw,
-  Trash2
+  Trash2,
+  Download
 } from 'lucide-react';
 
 const MENU_GROUPS = [
   {
     heading: 'Your account',
     items: [
-      { id: 'security', label: 'Account & 2FA Security', icon: ShieldCheck }
+      { id: 'security', label: 'Account & 2FA Security', icon: ShieldCheck },
+      { id: 'download-data', label: 'Request & Download All Data', icon: Download }
     ]
   },
   {
@@ -109,6 +111,38 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
   const [adminStats, setAdminStats] = useState(null);
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminErr, setAdminErr] = useState('');
+  const [exportingData, setExportingData] = useState(false);
+  const [exportSummary, setExportSummary] = useState(null);
+
+  const handleExportAllData = async () => {
+    setExportingData(true);
+    try {
+      const data = await apiRequest('/api/settings/export-all-data');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const dateTag = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `bondly-all-data-${user?.username || 'user'}-${dateTag}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setExportSummary({
+        posts: (data.posts?.active?.length || 0) + (data.posts?.deleted?.length || 0),
+        stories: (data.stories?.active?.length || 0) + (data.stories?.deleted?.length || 0),
+        messages:
+          (data.directMessagesAndMyChat?.allStoredIncludingCleared?.length || 0) +
+          (data.directMessagesAndMyChat?.unsentAndDeletedForEveryone?.length || 0),
+        deleted: data.deletedArchiveAll?.length || 0
+      });
+      showToast('Full account archive downloaded!');
+    } catch (err) {
+      alert(err.message || 'Failed to export data');
+    } finally {
+      setExportingData(false);
+    }
+  };
 
   const loadAdminStats = async (secretOverride) => {
     const key = (secretOverride ?? adminSecret).trim();
@@ -1077,6 +1111,32 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
             ) : (
               <p className="muted">Loading your Algorithm DNA...</p>
             )}
+          </div>
+        )}
+
+        {section === 'download-data' && (
+          <div className="settings-panel-body">
+            <h3>Request & Download All Data</h3>
+            <p className="muted">
+              Download your complete Bondly history from day one to now — including your profile, posts, comments, stories,
+              direct messages, My Chat / notes, group messages, connections, reactions, notifications, and even deleted or unsent items.
+            </p>
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={exportingData}
+                onClick={handleExportAllData}
+              >
+                <Download size={16} /> {exportingData ? 'Preparing Full Archive...' : 'Download All My Data (JSON)'}
+              </button>
+              {exportSummary && (
+                <div className="card" style={{ padding: 12, fontSize: 13 }}>
+                  <strong>Archive Downloaded:</strong> {exportSummary.posts} posts, {exportSummary.stories} stories,{' '}
+                  {exportSummary.messages} DMs, and {exportSummary.deleted} deleted/archived items included.
+                </div>
+              )}
+            </div>
           </div>
         )}
 
