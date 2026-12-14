@@ -89,23 +89,20 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   };
 
   const handleToggleFollowUser = async (uid) => {
-    const flip = (list) =>
-      list.map((u) => (u.id === uid ? { ...u, isFollowing: !u.isFollowing } : u));
-    setFollowModal((prev) => (prev ? { ...prev, users: flip(prev.users) } : null));
-    setSuggestions(flip);
     try {
       const d = await apiRequest(`/api/users/${uid}/follow`, { method: 'POST' });
       const sync = (list) =>
-        list.map((u) => (u.id === uid ? { ...u, isFollowing: d.isFollowing } : u));
+        list.map((u) =>
+          u.id === uid
+            ? { ...u, isFollowing: !!d.isFollowing, hasPendingRequest: !!d.requested }
+            : u
+        );
       setFollowModal((prev) => (prev ? { ...prev, users: sync(prev.users) } : null));
       setSuggestions(sync);
       if (isOwnProfile && d.followingCount !== undefined) {
         setProfile((prev) => (prev ? { ...prev, followingCount: d.followingCount } : prev));
       }
-    } catch {
-      setFollowModal((prev) => (prev ? { ...prev, users: flip(prev.users) } : null));
-      setSuggestions(flip);
-    }
+    } catch {}
   };
 
   const handlePinPost = async (postId) => {
@@ -796,10 +793,10 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
                         <div style={{ display: 'flex', gap: 6 }}>
                           <button
                             type="button"
-                            className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                            className={u.isFollowing || u.hasPendingRequest ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
                             onClick={() => handleToggleFollowUser(u.id)}
                           >
-                            {u.isFollowing ? 'Unfollow' : 'Follow'}
+                            {u.isFollowing ? 'Unfollow' : u.hasPendingRequest ? 'Requested' : 'Follow'}
                           </button>
                           {isOwnProfile && followModal.kind === 'followers' && (
                             <button

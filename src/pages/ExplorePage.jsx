@@ -76,19 +76,17 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
   }, [query]);
 
   const toggleFollow = async (userId) => {
-    const flip = (list) =>
-      list.map((u) => (u.id === userId ? { ...u, isFollowing: !u.isFollowing } : u));
-    setSuggestions(flip);
-    setSearchUsers(flip);
     try {
       const data = await apiRequest(`/api/users/${userId}/follow`, { method: 'POST' });
       const sync = (list) =>
-        list.map((u) => (u.id === userId ? { ...u, isFollowing: data.isFollowing } : u));
+        list.map((u) =>
+          u.id === userId
+            ? { ...u, isFollowing: !!data.isFollowing, hasPendingRequest: !!data.requested }
+            : u
+        );
       setSuggestions(sync);
       setSearchUsers(sync);
     } catch (err) {
-      setSuggestions(flip);
-      setSearchUsers(flip);
       console.error(err);
     }
   };
@@ -217,11 +215,11 @@ export default function ExplorePage({ initialQuery = '', onOpenProfile, onOpenCh
                 )}
                 <div className="person-card-actions">
                   <button
-                    className={u.isFollowing ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
+                    className={u.isFollowing || u.hasPendingRequest ? 'btn-secondary btn-sm' : 'btn-primary btn-sm'}
                     onClick={() => toggleFollow(u.id)}
                   >
                     {u.isFollowing ? <UserCheck size={14} /> : <UserPlus size={14} />}
-                    <span>{u.isFollowing ? 'Following' : 'Follow'}</span>
+                    <span>{u.isFollowing ? 'Following' : u.hasPendingRequest ? 'Requested' : 'Follow'}</span>
                   </button>
                 </div>
               </div>
