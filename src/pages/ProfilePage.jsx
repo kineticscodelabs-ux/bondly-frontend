@@ -19,6 +19,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   // Edit profile modal
   const [showEdit, setShowEdit] = useState(false);
   const [editName, setEditName] = useState('');
+  const [editUsername, setEditUsername] = useState('');
   const [editBio, setEditBio] = useState('');
   const [editLocation, setEditLocation] = useState('');
   const [avatarFile, setAvatarFile] = useState(null);
@@ -179,6 +180,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
   };
   const openEditModal = () => {
     setEditName(profile.name || '');
+    setEditUsername(profile.username || '');
     setEditBio(profile.bio || '');
     setEditLocation(profile.location || '');
     setAvatarFile(null);
@@ -192,6 +194,7 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
     try {
       const formData = new FormData();
       formData.append('name', editName);
+      formData.append('username', editUsername);
       formData.append('bio', editBio);
       formData.append('location', editLocation);
       if (avatarFile) formData.append('avatar', avatarFile);
@@ -497,6 +500,15 @@ export default function ProfilePage({ profileId, onOpenChat, onStartCall, onOpen
               <div className="form-group">
                 <label>Name</label>
                 <input value={editName} onChange={(e) => setEditName(e.target.value)} required />
+              </div>
+              <div className="form-group">
+                <label>Username</label>
+                <input
+                  value={editUsername}
+                  onChange={(e) => setEditUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                  placeholder="username"
+                  required
+                />
               </div>
               <div className="form-group">
                 <label>Bio</label>

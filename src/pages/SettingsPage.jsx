@@ -108,6 +108,7 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
 
   // Edit Profile form
   const [name, setName] = useState(user?.name || '');
+  const [username, setUsername] = useState(user?.username || '');
   const [website, setWebsite] = useState(user?.website || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [gender, setGender] = useState(user?.gender || 'Prefer not to say');
@@ -234,6 +235,7 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
     try {
       const formData = new FormData();
       formData.append('name', name);
+      formData.append('username', username);
       formData.append('website', website);
       formData.append('bio', bio.slice(0, 150));
       formData.append('gender', gender);
@@ -442,6 +444,16 @@ export default function SettingsPage({ themeMode, onThemeChange, onLogout }) {
             <div className="form-group">
               <label>Full Name</label>
               <input value={name} onChange={(e) => setName(e.target.value)} required />
+            </div>
+
+            <div className="form-group">
+              <label>Username</label>
+              <input
+                value={username}
+                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+                placeholder="username"
+                required
+              />
             </div>
 
             <div className="form-group">
