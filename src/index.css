@@ -734,7 +734,7 @@ input:focus, textarea:focus {
 
 .post-content { font-size: 0.95rem; margin-bottom: 10px; white-space: pre-wrap; }
 .post-media-wrap { margin: 8px -16px 10px; background: transparent; }
-.post-media { width: 100%; height: auto; max-height: none; display: block; }
+.post-media { width: 100%; max-height: 540px; object-fit: contain; display: block; }
 
 .shared-post-embed {
   border: 1px solid var(--border);
@@ -2534,8 +2534,8 @@ input:focus, textarea:focus {
 }
 .post-carousel-slide img {
   width: 100%;
-  height: auto;
-  max-height: none;
+  max-height: 540px;
+  object-fit: contain;
   display: block;
 }
 .post-carousel-counter {
@@ -2773,8 +2773,8 @@ input:focus, textarea:focus {
 }
 .post-carousel-slide img {
   width: 100%;
-  height: auto;
-  max-height: none;
+  max-height: 540px;
+  object-fit: contain;
   display: block;
 }
 .post-carousel-counter {
