@@ -494,6 +494,17 @@ input:focus, textarea:focus {
   border-radius: 999px;
 }
 
+.topbar .icon-btn {
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  transition: all 0.15s ease;
+}
+.topbar .icon-btn:hover {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
 .topbar-right { display: flex; align-items: center; gap: 8px; }
 .user-pill {
   display: inline-flex;
@@ -2997,9 +3008,24 @@ input:focus, textarea:focus {
   .channel-pills button { flex: 1 1 auto; }
   .otp-input-row { flex-direction: column; }
 
-  .topbar { padding: 0 10px; gap: 8px; }
-  .topbar-left { min-width: 0; gap: 8px; }
-  .topbar-search { display: none; }
+  .topbar { padding: 0 12px; gap: 8px; height: 56px; }
+  .topbar-left { flex: 0 1 auto; min-width: 0; gap: 8px; }
+  .topbar-right { gap: 8px; flex-shrink: 0; }
+  .topbar-search, .topbar-hide-mobile { display: none !important; }
+  .topbar .btn-primary.btn-sm {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .user-pill {
+    padding: 2px;
+    border-radius: 50%;
+    border: 2px solid var(--primary-soft);
+  }
   .topbar-nav, .left-sidebar, .user-pill span { display: none; }
   .topbar-full-logo { display: none; }
   .topbar-mobile-icon { display: block; }

@@ -501,17 +501,7 @@ function MainApp() {
             onClick={() => setPage('feed')}
           >
             <img src="/icon.png" alt="Bondly" className="ent-top-icon" />
-            <span className="ent-brand-wordmark hide-xs">Bondly</span>
-          </button>
-
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setShowNotes(true)}
-            title="24h Notes & File Drops"
-            aria-label="Open Notes"
-          >
-            <StickyNote size={19} />
+            <span className="ent-brand-wordmark">Bondly</span>
           </button>
 
           <form className="topbar-search" onSubmit={handleTopSearch}>
@@ -578,15 +568,20 @@ function MainApp() {
 
         <div className="topbar-right">
           <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setShowNotes(true)}
+            title="24h Notes & File Drops"
+            aria-label="Open Notes"
+          >
+            <StickyNote size={18} />
+          </button>
+          <button
             className="btn-primary btn-sm"
             onClick={() => setStudioTab('post')}
             title="Open Bondly Create Studio"
           >
-            <PlusSquare size={16} /> <span className="hide-xs">Create</span>
-          </button>
-          <button className="user-pill" onClick={() => openProfile(user.id)}>
-            <img src={user.avatar} alt={user.name} className="avatar-xs" />
-            <span>{user.name.split(' ')[0]}</span>
+            <PlusSquare size={17} /> <span className="hide-xs">Create</span>
           </button>
           <button
             className="icon-btn"
@@ -595,14 +590,18 @@ function MainApp() {
           >
             {themeMode === 'dark' ? <Moon size={18} /> : themeMode === 'light' ? <Sun size={18} /> : <Monitor size={18} />}
           </button>
+          <button className="user-pill" onClick={() => openProfile(user.id)}>
+            <img src={user.avatar} alt={user.name} className="avatar-xs" />
+            <span>{user.name.split(' ')[0]}</span>
+          </button>
           <button
-            className={`icon-btn ${page === 'settings' ? 'active-icon-btn' : ''}`}
+            className={`icon-btn topbar-hide-mobile ${page === 'settings' ? 'active-icon-btn' : ''}`}
             onClick={() => setPage('settings')}
             title="Menu & Settings"
           >
             <Menu size={20} />
           </button>
-          <button className="icon-btn" onClick={logout} title="Log Out">
+          <button className="icon-btn topbar-hide-mobile" onClick={logout} title="Log Out">
             <LogOut size={18} />
           </button>
         </div>
