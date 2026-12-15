@@ -41,7 +41,8 @@ import {
   PlusSquare,
   Calendar,
   StickyNote,
-  ArrowLeft
+  ArrowLeft,
+  X
 } from 'lucide-react';
 
 function MainApp() {
@@ -61,6 +62,7 @@ function MainApp() {
     }
   });
   const [searchQuery, setSearchQuery] = useState('');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [activeChatUser, setActiveChatUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('bondly_resume_state') || '{}').activeChatUser || null;
@@ -569,6 +571,15 @@ function MainApp() {
         <div className="topbar-right">
           <button
             type="button"
+            className="icon-btn mobile-only"
+            onClick={() => setMobileSearchOpen((s) => !s)}
+            title="Search people or posts"
+            aria-label="Search"
+          >
+            <Search size={18} />
+          </button>
+          <button
+            type="button"
             className="icon-btn"
             onClick={() => setShowNotes(true)}
             title="24h Notes & File Drops"
@@ -606,6 +617,41 @@ function MainApp() {
           </button>
         </div>
       </header>
+
+      {mobileSearchOpen && (
+        <form
+          onSubmit={(e) => {
+            handleTopSearch(e);
+            setMobileSearchOpen(false);
+          }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 12px',
+            background: 'var(--surface)',
+            borderBottom: '1px solid var(--border)'
+          }}
+        >
+          <Search size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          <input
+            type="text"
+            autoFocus
+            placeholder="Search people or posts..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              if (page !== 'explore' && e.target.value.trim()) {
+                setPage('explore');
+              }
+            }}
+            style={{ flex: 1, minWidth: 0 }}
+          />
+          <button type="button" className="icon-btn" onClick={() => setMobileSearchOpen(false)}>
+            <X size={16} />
+          </button>
+        </form>
+      )}
 
       <div className={`app-body ${page === 'messages' || page === 'settings' || page === 'profile' ? 'full-width' : ''}`}>
         {page !== 'messages' && page !== 'settings' && page !== 'profile' && (
