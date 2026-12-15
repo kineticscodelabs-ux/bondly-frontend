@@ -1393,14 +1393,19 @@ input:focus, textarea:focus {
 .filter-tabs {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.filter-tabs::-webkit-scrollbar { display: none; }
 
 .filter-tab {
   padding: 6px 13px;
   border-radius: 999px;
   font-size: 0.85rem;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--text-muted);
   background: var(--bg);
 }
@@ -1412,7 +1417,12 @@ input:focus, textarea:focus {
 .sort-pills {
   display: flex;
   gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.sort-pills::-webkit-scrollbar { display: none; }
+.sort-pills button, .sort-pill { white-space: nowrap; flex-shrink: 0; }
 
 .sort-pill {
   display: inline-flex;
@@ -2989,7 +2999,7 @@ input:focus, textarea:focus {
 
   .topbar { padding: 0 10px; gap: 8px; }
   .topbar-left { min-width: 0; gap: 8px; }
-  .topbar-search { min-width: 0; padding: 5px 10px; }
+  .topbar-search { display: none; }
   .topbar-nav, .left-sidebar, .user-pill span { display: none; }
   .topbar-full-logo { display: none; }
   .topbar-mobile-icon { display: block; }

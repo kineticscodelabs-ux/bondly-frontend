@@ -143,7 +143,26 @@ function MainApp() {
       }
     };
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    const onImgError = (e) => {
+      const el = e.target;
+      if (!el || el.tagName !== 'IMG' || el.dataset.fallbackApplied) return;
+      el.dataset.fallbackApplied = '1';
+      const isAvatar =
+        (typeof el.className === 'string' && el.className.includes('avatar')) ||
+        el.closest('.story-create-img-wrap') ||
+        el.closest('.story-avatar-ring');
+      if (isAvatar) {
+        const seed = el.alt || 'B';
+        el.src = `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(seed)}`;
+      } else {
+        el.style.display = 'none';
+      }
+    };
+    document.addEventListener('error', onImgError, true);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      document.removeEventListener('error', onImgError, true);
+    };
   }, []);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
