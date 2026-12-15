@@ -2390,8 +2390,8 @@ input:focus, textarea:focus {
 }
 .studio-tabs button.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
 .studio-body {
-  flex: 1;
-  min-height: 0;
+  flex: 0 1 auto;
+  max-height: calc(88dvh - 120px);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 24px;
