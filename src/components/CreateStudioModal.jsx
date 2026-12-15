@@ -136,6 +136,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
   const [editingStoryText, setEditingStoryText] = useState(false);
   const storyCanvasRef = useRef(null);
   const dragKindRef = useRef(null);
+  const submittingRef = useRef(false);
 
   const handleStoryPointerMove = (e) => {
     if (!dragKindRef.current || !storyCanvasRef.current) return;
@@ -203,7 +204,6 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
   };
 
   const activeFilterCss = buildFilterString(filterId, adj);
-  const submittingRef = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
