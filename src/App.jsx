@@ -40,7 +40,8 @@ import {
   BarChart3,
   PlusSquare,
   Calendar,
-  StickyNote
+  StickyNote,
+  ArrowLeft
 } from 'lucide-react';
 
 function MainApp() {
@@ -91,6 +92,9 @@ function MainApp() {
     return () => window.removeEventListener('bondly:search-tag', onTagSearch);
   }, []);
 
+  const navStateRef = React.useRef({ page: 'feed', activeChatUser: null, studioTab: null, showNotes: false });
+  const poppingRef = React.useRef(false);
+
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -98,7 +102,49 @@ function MainApp() {
         JSON.stringify({ page, profileId, activeChatUser })
       );
     } catch {}
+
+    const prev = navStateRef.current;
+    const changed =
+      prev.page !== page ||
+      (prev.activeChatUser?.id || null) !== (activeChatUser?.id || null);
+    navStateRef.current = { ...navStateRef.current, page, activeChatUser };
+    if (changed && !poppingRef.current) {
+      try {
+        window.history.pushState(
+          { page, profileId, activeChatId: activeChatUser?.id || null },
+          ''
+        );
+      } catch {}
+    }
+    poppingRef.current = false;
   }, [page, profileId, activeChatUser]);
+
+  useEffect(() => {
+    try {
+      window.history.replaceState({ page, profileId, activeChatId: activeChatUser?.id || null }, '');
+    } catch {}
+    const onPopState = () => {
+      poppingRef.current = true;
+      const cur = navStateRef.current;
+      if (cur.studioTab) {
+        setStudioTab(null);
+        return;
+      }
+      if (cur.showNotes) {
+        setShowNotes(false);
+        return;
+      }
+      if (cur.page === 'messages' && cur.activeChatUser) {
+        setActiveChatUser(null);
+        return;
+      }
+      if (cur.page !== 'feed') {
+        setPage('feed');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [notifications, setNotifications] = useState([]);
   const [unreadNotifs, setUnreadNotifs] = useState(0);
   const [contacts, setContacts] = useState([]);
@@ -414,6 +460,23 @@ function MainApp() {
       )}
       <header className="topbar">
         <div className="topbar-left">
+          {page !== 'feed' && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                if (page === 'messages' && activeChatUser) {
+                  setActiveChatUser(null);
+                } else {
+                  setPage('feed');
+                }
+              }}
+              title="Back"
+              aria-label="Go back"
+            >
+              <ArrowLeft size={20} />
+            </button>
+          )}
           <button
             className="logo-btn"
             onClick={() => setPage('feed')}

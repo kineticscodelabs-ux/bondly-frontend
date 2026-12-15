@@ -40,6 +40,7 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
   const [replyTo, setReplyTo] = useState(null);
   const [reactPickerId, setReactPickerId] = useState(null);
   const [menuMsgId, setMenuMsgId] = useState(null);
+  const [showHeaderMenu, setShowHeaderMenu] = useState(false);
   const [editingMsgId, setEditingMsgId] = useState(null);
   const [editText, setEditText] = useState('');
   const [forwardMsg, setForwardMsg] = useState(null);
@@ -581,20 +582,21 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
         ) : (
           <>
             <div className="chat-header">
-              <div className="chat-header-user">
-                <button className="icon-btn mobile-only" onClick={() => setActiveChatUser(null)}>
+              <div className="chat-header-user" style={{ minWidth: 0, flex: 1 }}>
+                <button className="icon-btn mobile-only" onClick={() => setActiveChatUser(null)} style={{ flexShrink: 0 }}>
                   <ArrowLeft size={19} />
                 </button>
                 <div
                   className="avatar-status-wrap clickable"
+                  style={{ flexShrink: 0 }}
                   onClick={() => onOpenProfile(activeChatUser.id)}
                 >
                   <img src={mediaUrl(activeChatUser.avatar)} alt={activeChatUser.name} className="avatar-md" />
                   {isPeerOnline && <span className="online-dot" />}
                 </div>
-                <div className="clickable" onClick={() => onOpenProfile(activeChatUser.id)}>
-                  <h4>{activeChatUser.name}</h4>
-                  <span className="chat-status">
+                <div className="clickable" style={{ minWidth: 0, flex: 1 }} onClick={() => onOpenProfile(activeChatUser.id)}>
+                  <h4 style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', margin: 0 }}>{activeChatUser.name}</h4>
+                  <span className="chat-status" style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {activeChatUser.id === user?.id
                       ? 'Saved Notes · Only You 🔒'
                       : peerTyping
@@ -608,63 +610,86 @@ export default function MessagesPage({ activeChatUser, setActiveChatUser, onStar
                 </div>
               </div>
 
-              <div className="chat-header-actions">
+              <div className="chat-header-actions" style={{ position: 'relative', flexShrink: 0 }}>
+                {activeChatUser.id !== user?.id && (
+                  <>
+                    <button
+                      className="icon-btn-circle"
+                      title="Voice Call"
+                      onClick={() => onStartCall(activeChatUser, 'audio')}
+                    >
+                      <Phone size={18} />
+                    </button>
+                    <button
+                      className="icon-btn-circle"
+                      title="Video Call"
+                      onClick={() => onStartCall(activeChatUser, 'video')}
+                    >
+                      <Video size={18} />
+                    </button>
+                  </>
+                )}
                 <button
                   className="icon-btn-circle"
-                  title="Bondly Blend (Shared Vibe Feed)"
-                  onClick={handleOpenBlend}
+                  title="Chat Options"
+                  onClick={() => setShowHeaderMenu((s) => !s)}
                 >
-                  <Flame size={16} />
+                  <MoreVertical size={18} />
                 </button>
-                <button
-                  className="icon-btn-circle"
-                  title="Lock Chat with Secret Code"
-                  onClick={handleLockCurrentChat}
-                >
-                  <KeyRound size={16} />
-                </button>
-                <button
-                  className={`icon-btn-circle ${vanishMode ? 'active-icon-btn' : ''}`}
-                  title="Toggle Vanish Mode (Disappearing Messages)"
-                  onClick={async () => {
-                    const next = !vanishMode;
-                    setVanishMode(next);
-                    if (!next && activeChatUser) {
-                      await apiRequest(`/api/messages/vanish/clear/${activeChatUser.id}`, { method: 'POST' }).catch(() => {});
-                      setMessages((prev) => prev.filter((m) => !m.is_vanish));
-                    }
-                  }}
-                >
-                  <Ghost size={16} />
-                </button>
-                <button
-                  className={`icon-btn-circle ${e2eeEnabled ? 'active-icon-btn' : ''}`}
-                  title="Toggle E2EE Encrypted Chat"
-                  onClick={() => setE2eeEnabled(!e2eeEnabled)}
-                >
-                  <Lock size={16} />
-                </button>
-                <button
-                  className="icon-btn-circle"
-                  title="Voice Call"
-                  onClick={() => onStartCall(activeChatUser, 'audio')}
-                >
-                  <Phone size={18} />
-                </button>
-                <button
-                  className="icon-btn-circle"
-                  title="Video Call"
-                  onClick={() => onStartCall(activeChatUser, 'video')}
-                >
-                  <Video size={18} />
-                </button>
-                <button
-                  className="icon-btn-circle danger-icon"
-                  title="Clear Chat"
-                  onClick={handleClearChat}
-                >
-                  <Trash2 size={17} />
-                </button>
+
+                {showHeaderMenu && (
+                  <div
+                    className="msg-context-menu"
+                    style={{ position: 'absolute', top: 42, right: 0, zIndex: 50, minWidth: 190 }}
+                  >
+                    <button
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        handleOpenBlend();
+                      }}
+                    >
+                      <Flame size={14} /> Bondly Blend
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        handleLockCurrentChat();
+                      }}
+                    >
+                      <KeyRound size={14} /> Lock Chat
+                    </button>
+                    <button
+                      onClick={async () => {
+                        setShowHeaderMenu(false);
+                        const next = !vanishMode;
+                        setVanishMode(next);
+                        if (!next && activeChatUser) {
+                          await apiRequest(`/api/messages/vanish/clear/${activeChatUser.id}`, { method: 'POST' }).catch(() => {});
+                          setMessages((prev) => prev.filter((m) => !m.is_vanish));
+                        }
+                      }}
+                    >
+                      <Ghost size={14} /> {vanishMode ? 'Disable Vanish Mode' : 'Vanish Mode'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        setE2eeEnabled(!e2eeEnabled);
+                      }}
+                    >
+                      <Lock size={14} /> {e2eeEnabled ? 'Disable E2EE' : 'Enable E2EE'}
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        setShowHeaderMenu(false);
+                        handleClearChat();
+                      }}
+                    >
+                      <Trash2 size={14} /> Clear Chat
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

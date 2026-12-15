@@ -203,9 +203,12 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
   };
 
   const activeFilterCss = buildFilterString(filterId, adj);
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current || submitting) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       if (tab === 'story') {
@@ -292,6 +295,7 @@ export default function CreateStudioModal({ open, onClose, onCreated, onGoLive, 
     } catch (err) {
       alert(err.message);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
